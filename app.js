@@ -1859,6 +1859,10 @@ function setAiStartTemp(key, value){
   aiStartOverride[key] = value;
   parseAiImport(true);
 }
+// 2026-12-30 測試結論：手畫染程曲線 AI 每次讀法不同，先停用染程匯入（指令也不要求 AI 讀）。
+// 相關程式保留；之後要開回來，把這裡改成 true，並在 data.js 的 AI_PROMPT 補回 process 欄位與規則
+// （舊版規則見 claude/浸染試染/AI匯入_規格.md）。
+const AI_IMPORT_PROCESS = false;
 const AI_STAGE_KEYS = ["pretreat","dye","wash"];
 const AI_STAGE_IDS = {
   pretreat: { start:"pretreatStartTemp", rows:"pretreatRows", title:"pretreatTitle" },
@@ -2105,7 +2109,7 @@ function parseAiImport(keepSwitches){
   salt.has = !!salt.mode || Object.keys(salt.rows).length > 0;
 
   // ---- 染程 ----
-  const pr = aiObj(obj.process) || {};
+  const pr = AI_IMPORT_PROCESS ? (aiObj(obj.process) || {}) : {}; // 停用時 AI 就算輸出染程也忽略
   const process = { stages:{} };
   AI_STAGE_KEYS.forEach(key=>{
     const st = aiObj(pr[key]);
@@ -2301,7 +2305,7 @@ function renderAiPreview(){
       section("order", T("aiSecOrder"), P.order.has, orderHtml)
     + section("recipe", T("aiSecRecipe"), P.recipe.has, recipeHtml)
     + section("salt", T("aiSecSalt"), P.salt.has, saltHtml)
-    + section("process", T("aiSecProcess"), P.process.has, procHtml);
+    + (AI_IMPORT_PROCESS ? section("process", T("aiSecProcess"), P.process.has, procHtml) : "");
 
   const any = ["order","recipe","salt","process"].some(k=> P[k].has && aiUse[k]);
   if(applyBtn) applyBtn.disabled = !any;
