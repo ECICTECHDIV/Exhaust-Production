@@ -59,7 +59,7 @@ const EVERZOL_TABLE = [
 //   Soft-flow：100–300 m/min（原廠：Thies 低張力機種可低到 90 m/min；Sclavos Twin Soft Flow 最高 280；Fong's ECO-38 最高 350）
 //   Jet：200–500 m/min（原廠：Thies i-Master 40–400；Fong's TEC-38 最高 400、ECO-88D 最高 600）
 //   Airflow：250–1000 m/min（文獻數字；Then／Fong's 原廠型錄沒有寫布速）
-// 機型名稱中文不確定的直接用英文（Soft-flow、Jet、Airflow）。
+// 機型名稱：中文為主、括號附英文對照（使用者 2026-12-30 指示）。
 const MACHINE_TABLE = {
   winch:    { base:[15,40],
     info:{ zh:"無噴嘴輔助，單純靠絞盤（reel）轉動拉動布圈，速度較慢（實務上限約40 m/min）、張力較大，速度只受絞盤轉速控制。",
@@ -111,9 +111,9 @@ const NO_NOZZLE_INFO = {
 const MACHINE_LABEL = {
   winch:   { zh:"絞盤機（Winch）", en:"Winch" },
   overflow:{ zh:"溢流機（Overflow）", en:"Overflow" },
-  softflow:{ zh:"Soft-flow", en:"Soft-flow" },
-  jet:     { zh:"Jet", en:"Jet" },
-  airflow: { zh:"Airflow", en:"Airflow" }
+  softflow:{ zh:"低張力溢流機（Soft-flow）", en:"Soft-flow" },
+  jet:     { zh:"噴射式染色機（Jet）", en:"Jet" },
+  airflow: { zh:"氣流式染色機（Airflow）", en:"Airflow" }
 };
 const WEIGHT_GRADE_LABEL = {
   light:{ zh:"輕薄 (<150 g/m²)", en:"Light (<150 g/m²)" },
@@ -173,8 +173,8 @@ const TRANSLATIONS = {
     cycleTitle:"② 布圈循環時間", cycleSub:"布圈跑一圈的時間是判斷布速的主要依據。依實際裝布量算出建議布速。",
     cycleBatchLabel:"投染量", cycleTubesLabel:"管數", cycleGsmLabel:"克重", cycleWidthLabel:"幅寬", cycleTargetMinLabel:"目標循環（短）", cycleTargetMaxLabel:"目標循環（長）",
     ropeLengthLabel:"每管布圈長度", cycleSpeedLabel:"建議布速（依循環時間）", measureTitle:"③ 實測比對", actualSpeedOutLabel:"實測布速", actualCycleLabel:"實測循環時間", reelDiameterPh:"例如 400",
-    machineTypeLabel:"染色機類型", machineWinch:"絞盤機（Winch，無噴嘴）", machineOverflow:"溢流機（Overflow）",
-    machineSoftflow:"Soft-flow（低張力溢流）", machineJet:"Jet（高壓噴嘴）", machineAirflow:"Airflow（氣流機）",
+    machineTypeLabel:"染色機類型", machineWinch:"絞盤機（Winch）", machineOverflow:"溢流機（Overflow）",
+    machineSoftflow:"低張力溢流機（Soft-flow）", machineJet:"噴射式染色機（Jet）", machineAirflow:"氣流式染色機（Airflow）",
     weightGradeLabel:"布重分級", lightBtn:"輕薄", midBtn:"中厚", heavyBtn:"厚重",
     ratioGradeLabel:"浴比等級（依配方卡浴比自動判定，可覆寫）", ratioLowBtn:"低浴比 <1:6", ratioMidBtn:"標準 1:6–1:10", ratioHighBtn:"高浴比 >1:10",
     speedRangeLabel:"建議布速區間", pressureRangeLabel:"建議噴嘴壓力", pressureNoValueLabel:"噴嘴壓力",

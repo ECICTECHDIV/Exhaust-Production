@@ -2,14 +2,16 @@
 // 策略：網路優先（online 時一定抓最新版本），只有離線時才退回使用快取。
 // 這樣現場有網路時更新 index.html，重新整理就能看到新版；真的沒網路時仍可用舊版開啟。
 // 技術手冊已搬到「染整工具箱」入口頁，這裡不再快取PDF檔案。
-const CACHE_NAME = "dye-work-order-v37";
+const CACHE_NAME = "dye-work-order-v39";
+// index.html 載入 data.js／app.js 時帶的版號，要跟 index.html 裡的 ?v= 一致
+const ASSET_VERSION = "39";
 // 同一個網域（ecictechdiv.github.io）底下的工具共用同一個快取空間，
 // 清舊快取時只能清「自己的」（名稱開頭相同的），不能動到工具箱存好的 PDF 或其他工具的離線檔。
 const CACHE_PREFIX = "dye-work-order-v";
 const CORE_ASSETS = [
   "./index.html",
-  "./data.js",
-  "./app.js",
+  "./data.js?v=" + ASSET_VERSION,
+  "./app.js?v=" + ASSET_VERSION,
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"
@@ -49,7 +51,9 @@ self.addEventListener("fetch", (event) => {
   if (!sameOrigin && req.url !== HEIC2ANY_URL) return;
 
   event.respondWith(
-    fetch(req)
+    // 自己網域的檔案一律跟伺服器確認是否有新版（cache:"no-cache"，沒變只回 304，很快），
+    // 避免瀏覽器 HTTP 快取拿到舊的 data.js，造成新版 index.html 配舊字典、畫面出現英文鍵名
+    fetch(sameOrigin ? new Request(req, { cache: "no-cache" }) : req)
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();

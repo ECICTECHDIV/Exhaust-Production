@@ -1602,11 +1602,11 @@
       <div class="field">
         <label data-i18n="machineTypeLabel">染色機類型</label>
         <select id="machineTypeSel">
-          <option value="winch" data-i18n="machineWinch">絞盤機（Winch，無噴嘴）</option>
+          <option value="winch" data-i18n="machineWinch">絞盤機（Winch）</option>
           <option value="overflow" data-i18n="machineOverflow">溢流機（Overflow）</option>
-          <option value="softflow" data-i18n="machineSoftflow">Soft-flow（低張力溢流）</option>
-          <option value="jet" selected data-i18n="machineJet">Jet（高壓噴嘴）</option>
-          <option value="airflow" data-i18n="machineAirflow">Airflow（氣流機）</option>
+          <option value="softflow" data-i18n="machineSoftflow">低張力溢流機（Soft-flow）</option>
+          <option value="jet" selected data-i18n="machineJet">噴射式染色機（Jet）</option>
+          <option value="airflow" data-i18n="machineAirflow">氣流式染色機（Airflow）</option>
         </select>
         <div class="note" id="machineInfoNote" style="margin-top:8px;"></div>
       </div>
@@ -2025,7 +2025,8 @@
   <div class="app-version">v2026.12.30</div>
 </footer>
 
-<script src="./data.js"></script>
-<script src="./app.js"></script>
+<!-- 版號（?v=）每次改版要跟 sw.js 的 ASSET_VERSION 一起改，確保三個檔案一定是同一版 -->
+<script src="./data.js?v=39"></script>
+<script src="./app.js?v=39"></script>
 </body>
 </html>
