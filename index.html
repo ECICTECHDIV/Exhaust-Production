@@ -1149,6 +1149,75 @@
     color:var(--ink-soft);
     text-decoration:underline;
   }
+  /* ---- 拍照 AI 匯入（2026-12-30，比照 CPB 工具） ---- */
+  .recipe-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;}
+  .ai-import-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1.5px solid var(--brand);background:var(--surface);color:var(--brand);font-size:.82rem;font-weight:700;cursor:pointer;font-family:inherit;}
+  .ai-import-btn:active{background:var(--brand-tint);}
+  .ai-import-btn svg{width:18px;height:18px;flex-shrink:0;}
+  .ai-sheet{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;}
+  .ai-sheet.hidden-el{display:none;}
+  .ai-sheet-backdrop{position:absolute;inset:0;background:rgba(28,27,25,.45);}
+  .ai-sheet-panel{position:relative;width:100%;max-width:640px;max-height:92vh;overflow-y:auto;background:var(--surface);border-radius:18px 18px 0 0;padding:10px 16px 20px;animation:aiSlideUp .22s ease-out;-webkit-overflow-scrolling:touch;}
+  @keyframes aiSlideUp{from{transform:translateY(40px);opacity:0;}to{transform:none;opacity:1;}}
+  @media (min-width:640px){.ai-sheet-panel{padding:12px 24px 24px;margin-bottom:4vh;border-radius:18px;}}
+  .ai-sheet-grab{width:40px;height:4px;border-radius:2px;background:var(--border-strong);margin:0 auto 10px;}
+  .ai-sheet-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;}
+  .ai-sheet-head h2{margin:0;font-size:1.15rem;font-weight:700;color:var(--ink);}
+  .ai-sheet-head p{margin:4px 0 0;font-size:.8rem;color:var(--ink-soft);line-height:1.5;}
+  .ai-sheet-close{margin-left:auto;border:none;background:none;font-size:1.6rem;line-height:1;color:var(--ink-faint);cursor:pointer;padding:0 4px;}
+  .ai-step{border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:10px;}
+  .ai-step-title{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.92rem;margin-bottom:4px;}
+  .ai-step-no{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:inline-grid;place-items:center;font-size:.75rem;flex-shrink:0;}
+  .ai-step-desc{font-size:.78rem;color:var(--ink-soft);line-height:1.5;margin:0 0 8px;}
+  .ai-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;border-radius:var(--radius-sm);border:1px solid var(--brand);background:var(--brand);color:#fff;font-size:.875rem;font-weight:700;cursor:pointer;font-family:inherit;}
+  .ai-btn.neutral{background:var(--surface);color:var(--ink-soft);border-color:var(--border-strong);}
+  .ai-btn:disabled{opacity:.4;cursor:not-allowed;}
+  textarea.ai-paste{display:block;width:100%;min-height:88px;padding:8px 10px;font-family:var(--font-num);font-size:.8rem;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);resize:vertical;box-sizing:border-box;}
+  textarea.ai-paste:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-tint);}
+  .ai-error{color:var(--danger);font-size:.78rem;font-weight:600;margin:6px 0 0;}
+  .ai-row{display:grid;grid-template-columns:38% 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:.85rem;}
+  .ai-row:last-child{border-bottom:none;}
+  .ai-row-label{color:var(--ink-soft);min-width:0;overflow-wrap:anywhere;}
+  .ai-row-value{font-weight:600;min-width:0;overflow-wrap:anywhere;padding:2px 6px;border-radius:6px;}
+  .ai-row-value .ai-conv{color:var(--ink-faint);font-weight:500;}
+  .ai-row.warn .ai-row-value{background:#FFF6E0;}
+  .ai-row.none .ai-row-value{color:var(--ink-faint);font-weight:400;}
+  .ai-status{font-size:.75rem;font-weight:700;white-space:nowrap;}
+  .ai-row.ok .ai-status{color:#2E9E6A;}
+  .ai-row.warn .ai-status{color:var(--amber);}
+  .ai-row.none .ai-status{color:var(--ink-faint);font-weight:500;}
+  .ai-drain-tag{display:inline-block;font-size:.66rem;font-weight:700;color:#2E6B8A;background:#E6F0F5;border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px;}
+  .ai-st{padding:7px 0;border-bottom:1px solid var(--border);}
+  .ai-st-top{display:flex;align-items:baseline;gap:8px;font-size:.85rem;}
+  .ai-st-n{color:var(--ink-faint);font-weight:700;min-width:16px;}
+  .ai-st-note{flex:1;min-width:0;font-weight:600;color:var(--ink);overflow-wrap:anywhere;}
+  .ai-st-bot{display:inline-block;margin:3px 0 0 24px;padding:2px 8px;border-radius:6px;font-size:.8rem;color:var(--ink-soft);line-height:1.5;}
+  .ai-st-bot b{color:var(--ink);}
+  .ai-st.warn .ai-st-bot{background:#FFF6E0;}
+  .ai-st.ok .ai-status{color:#2E9E6A;}
+  .ai-st.warn .ai-status{color:var(--amber);}
+  .ai-start-wrap{display:inline-flex;align-items:center;gap:4px;font-weight:600;}
+  .ai-row .ai-start-input{width:5.2em;padding:4px 6px;font-size:.85rem;}
+  .ai-start-hint{display:block;font-size:.72rem;margin-top:2px;}
+  .ai-sub{font-size:.75rem;font-weight:700;color:var(--ink-soft);margin:10px 0 2px;}
+  .ai-empty{font-size:.78rem;color:var(--ink-faint);padding:4px 0;}
+  .ai-sec{margin-top:14px;border-top:2px solid var(--brand);padding-top:6px;}
+  .ai-sec:first-child{margin-top:4px;}
+  .ai-sec.nodata{border-top-color:var(--border-strong);}
+  .ai-sec-head{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:.95rem;color:var(--brand);}
+  .ai-sec.nodata .ai-sec-head{color:var(--ink-faint);}
+  .ai-switch{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;font-weight:600;color:var(--ink-soft);cursor:pointer;}
+  .ai-switch input{display:none;}
+  .ai-switch i{width:34px;height:20px;border-radius:10px;background:#C9C6BF;position:relative;transition:background .15s;}
+  .ai-switch i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s;}
+  .ai-switch input:checked + i{background:var(--brand);}
+  .ai-switch input:checked + i::after{left:16px;}
+  .ai-sec.off .ai-sec-body{opacity:.4;}
+  .ai-footer{display:flex;gap:10px;margin-top:12px;}
+  .ai-footer .ai-btn{flex:1;}
+  .ai-footer .ai-btn.primary-wide{flex:2;}
+  .ai-note{font-size:.72rem;color:var(--ink-faint);text-align:center;margin:8px 0 0;line-height:1.5;}
+  @media print{.ai-sheet{display:none !important;}}
   .app-version{
     margin-top:6px;
     font-size:.72rem;
@@ -1245,7 +1314,11 @@
 
   <!-- ============ TAB 1: 配方卡 ============ -->
   <section class="panel active" id="panel-recipe">
-    <div style="display:flex;justify-content:flex-end;margin-top:0;margin-bottom:4px;" class="clear-btn-wrap">
+    <div class="recipe-toolbar clear-btn-wrap no-print">
+      <button type="button" class="ai-import-btn" id="aiImportBtn" onclick="openAiImport()">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 5h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 8H19a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2v-8z"/><path d="M15 14a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M19 1.5v3M17.5 3h3"/></svg>
+        <span data-i18n="aiImportBtn">拍照 AI 匯入</span>
+      </button>
       <button type="button" class="clear-link" id="clearRecipeBtn" data-i18n="clearBtn">清除</button>
     </div>
     <div id="jumpSection-order"></div>
@@ -1332,7 +1405,7 @@
           <label data-i18n="fixTimeLabel">建議固著時間</label>
           <div class="unit-input">
             <input type="number" id="fixTime" min="0" step="1">
-            <span>分</span>
+            <span data-i18n="unitMin">分</span>
           </div>
         </div>
       </div>
@@ -1418,7 +1491,7 @@
           <button data-val="commonSalt" data-i18n="saltTypeCommonBtn">粗鹽／鹽巴</button>
         </div>
       </div>
-      <div class="note warn" id="commonSaltWarnNote" style="display:none;" data-i18n="commonSaltWarnNote"></div>
+      <div class="note warn" id="commonSaltWarnNote" style="display:none;" data-i18n="commonSaltWarnNote">目前粗鹽比重表是用公開文獻密度數據推算的估計值，還沒有現場實測或公司內部標準值驗證過，準確度未知，僅供參考，請盡量以芒硝或現場實測數據為準。</div>
 
       <div class="note" style="margin-bottom:10px;" data-i18n="bathRefTitle">配方參考值</div>
       <div class="result-grid-4">
@@ -1607,7 +1680,7 @@
             <label data-i18n="loopSecondsLabel">跑一圈所需時間</label>
             <div class="unit-input">
               <input type="number" id="loopSeconds" min="0" step="0.1">
-              <span>秒</span>
+              <span data-i18n="unitSec">秒</span>
             </div>
           </div>
         </div>
@@ -1711,7 +1784,7 @@
           <button type="button" onclick="closeDownloadMenu();printWorkOrder();" data-i18n="downloadPdfBtnLabel">另存為 PDF</button>
         </div>
       </div>
-      <p class="sub" id="downloadHint" data-i18n="downloadHint" style="margin-top:10px;margin-bottom:0;">iPhone／iPad：長按下方圖片即可存到相簿</p>
+      <p class="sub" id="downloadHint" data-i18n="downloadHint" style="margin-top:10px;margin-bottom:0;">iPhone／iPad：產生圖片後長按圖片即可存到相簿</p>
     </div>
 
     <div class="card no-print" id="imgPreviewCard" style="display:none;">
@@ -1734,7 +1807,7 @@
             <div class="k" data-i18n="colorOrderPh">顏色/訂單號</div><div class="v" id="p-colorOrder">–</div>
           </div>
           <div class="kv" style="margin-top:8px;">
-            <div class="k" data-i18n="fabricDescPh" style="flex:0 0 auto;">布料類型</div><div class="v" id="p-fabricDesc" style="grid-column:2/-1;">–</div>
+            <div class="k" data-i18n="fabricDescColLabel" style="flex:0 0 auto;">布料類型</div><div class="v" id="p-fabricDesc" style="grid-column:2/-1;">–</div>
           </div>
         </div>
       </div>
@@ -1755,7 +1828,7 @@
           <div class="k" data-i18n="totalLiquorColLabel">總浴液量</div><div class="v" id="p-liquor">–</div>
           <div class="k" data-i18n="saltDoseColLabel">芒硝用量</div><div class="v" id="p-salt">–</div>
           <div class="k" data-i18n="saltTotalColLabel">芒硝總量</div><div class="v" id="p-saltTotal">–</div>
-          <div class="k" data-i18n="fixTimeLabel">固著時間</div><div class="v" id="p-fixTime">–</div>
+          <div class="k" data-i18n="fixTimeColLabel">固著時間</div><div class="v" id="p-fixTime">–</div>
         </div>
         <div class="kv" id="p-alkaliRows" style="margin-top:8px;"></div>
       </div>
@@ -1840,9 +1913,49 @@
 
 </main>
 
+<!-- 拍照 AI 匯入：底部滑出面板 -->
+<div id="aiImportSheet" class="ai-sheet hidden-el no-print" role="dialog" aria-modal="true" aria-labelledby="aiImportTitle">
+  <div class="ai-sheet-backdrop" onclick="closeAiImport()"></div>
+  <div class="ai-sheet-panel">
+    <div class="ai-sheet-grab"></div>
+    <div class="ai-sheet-head">
+      <div>
+        <h2 id="aiImportTitle" data-i18n="aiImportTitle">拍照 AI 匯入</h2>
+        <p data-i18n="aiImportSubtitle">客戶工卡、手寫筆記、機台螢幕都可以。AI 讀不清楚的地方會標「?」，帶入前請先確認。</p>
+      </div>
+      <button type="button" class="ai-sheet-close" onclick="closeAiImport()" aria-label="Close">×</button>
+    </div>
+
+    <div class="ai-step">
+      <div class="ai-step-title"><span class="ai-step-no">1</span><span data-i18n="aiStep1Title">複製指令，到 AI 拍照</span></div>
+      <p class="ai-step-desc" data-i18n="aiStep1Desc">打開你常用的 AI（Gemini、ChatGPT、Claude、Copilot 都可以）→ 附上照片 → 貼上指令送出</p>
+      <button type="button" id="aiCopyBtn" class="ai-btn" onclick="copyAiPrompt()"><span data-i18n="aiCopyPrompt">複製 AI 指令</span></button>
+    </div>
+
+    <div class="ai-step">
+      <div class="ai-step-title"><span class="ai-step-no">2</span><span data-i18n="aiStep2Title">貼上 AI 回覆的代碼</span></div>
+      <p class="ai-step-desc" data-i18n="aiStep2Desc">整段貼上就好（前後多了文字也沒關係），會自動解析。沒讀到的欄位可以手動補，或跟 AI 說缺哪幾段再問一次。</p>
+      <textarea id="aiPasteBox" class="ai-paste" placeholder="EXP1{...}" oninput="scheduleAiParse()"></textarea>
+      <p id="aiParseError" class="ai-error hidden-el"></p>
+    </div>
+
+    <div class="ai-step">
+      <div class="ai-step-title"><span class="ai-step-no">3</span><span data-i18n="aiStep3Title">確認讀到的內容</span></div>
+      <div id="aiPreview"></div>
+    </div>
+
+    <div class="ai-footer">
+      <button type="button" class="ai-btn neutral" onclick="closeAiImport()"><span data-i18n="aiCancel">取消</span></button>
+      <button type="button" id="aiApplyBtn" class="ai-btn primary-wide" onclick="applyAiImport()" disabled><span data-i18n="aiApply">帶入</span></button>
+    </div>
+    <p class="ai-note" data-i18n="aiReplaceNote">只取代有打開、有讀到的區塊；已存檔的配方不受影響</p>
+    <p class="ai-note" data-i18n="aiPrivacy">照片可能含客戶資料，請使用公司允許的 AI 服務</p>
+  </div>
+</div>
+
 <footer class="app-footer no-print">
   <a href="https://everlight-ccbu.com/" target="_blank" rel="noopener">everlight-ccbu.com</a>
-  <div class="app-version">v2026.09.24</div>
+  <div class="app-version">v2026.12.30</div>
 </footer>
 
 <script src="./data.js"></script>

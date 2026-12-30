@@ -169,7 +169,27 @@ const TRANSLATIONS = {
     generatingImg:"圖片產生中…", imgReady:"圖片已產生，可以長按或點下方按鈕下載",
     totalLiquorColLabel:"總浴液量", saltDoseColLabel:"芒硝用量", saltTotalColLabel:"芒硝總量",
     dyeWeighGrpTitle:"染料秤量", auxWeighGrpTitle:"助劑秤量", itemNameCol:"品名", doseCol:"用量", weighResultCol:"秤重",
-    ratioColLabel:"浴比", itemNamePh:"品名", deleteTitle:"刪除", unnamedItem:"（未命名）"
+    ratioColLabel:"浴比", sodaTotalNeedLabel:"純鹼總需求量", sodaTotalLabel:"純鹼總量", liquidAlkaliTotalLabel:"液鹼總量", tspTotalNeedLabel:"磷酸三鈉總需求量", unitMin:"分", unitSec:"秒", fabricDescColLabel:"布料類型", fixTimeColLabel:"固著時間", itemNamePh:"品名", deleteTitle:"刪除", unnamedItem:"（未命名）",
+    aiImportBtn:"拍照 AI 匯入", aiImportTitle:"拍照 AI 匯入",
+    aiImportSubtitle:"客戶工卡、手寫筆記、機台螢幕都可以。AI 讀不清楚的地方會標「?」，帶入前請先確認。",
+    aiStep1Title:"複製指令，到 AI 拍照", aiStep1Desc:"打開你常用的 AI（Gemini、ChatGPT、Claude、Copilot 都可以）→ 附上照片 → 貼上指令送出",
+    aiCopyPrompt:"複製 AI 指令", aiCopied:"✓ 已複製",
+    aiStep2Title:"貼上 AI 回覆的代碼", aiStep2Desc:"整段貼上就好（前後多了文字也沒關係），會自動解析。沒讀到的欄位可以手動補，或跟 AI 說缺哪幾段再問一次。",
+    aiStep3Title:"確認讀到的內容", aiStep3Empty:"貼上代碼後，這裡會列出讀到的內容。",
+    aiParseError:"讀不到代碼，請把 AI 的回覆整段貼上。", aiNoData:"代碼裡沒有可帶入的欄位。",
+    aiWrongTool:"這是 CPB 試染工具的代碼（CPB1），請貼到 CPB 工具，或在這裡重新複製浸染的指令給 AI。",
+    aiSecOrder:"訂單與基本資料", aiSecRecipe:"染料與助劑", aiSecSalt:"鹽鹼", aiSecProcess:"染程",
+    aiUseSwitch:"帶入", aiStatusCheck:"? 確認", aiStatusNone:"沒讀到", aiSecEmpty:"這張照片沒有這一塊，畫面上的內容不動",
+    aiKeepCurrent:"沒寫，維持目前設定", aiUseEverzol:"沒寫，用 Everzol 建議值", aiStageKeep:"沒讀到，維持目前內容",
+    aiDyeSub:"染料（% owf）", aiAuxSub:"助劑", aiNoWeight:"缺布重，無法換算",
+    aiFabricDesc:"布料類型", aiTotalLiquor:"總水量", aiRatio:"浴比",
+    aiLiquidAlkali:"液鹼 (38°Bé)", aiNotApplicable:"這個鹼劑方式用不到",
+    aiStepRampMissing:"爬升沒寫", aiNoAmount:"沒寫用量", aiTimeMissing:"時間沒寫", aiRampUp:"升溫", aiRampDown:"降溫", aiRampAny:"升降溫", aiHold:"保溫", aiMin:"分",
+    aiRateConv:"{r}°C/分換算", aiNeedStart:"填起始溫度後換算", aiTempInferred:"沿用上一步",
+    aiStartFillHint:"照片沒寫，可在這裡填", aiEchoPrompt:"這是 AI 指令本身，不是 AI 的回覆。AI 可能沒收到照片：請開新對話，先附上照片、等上傳完成，再貼指令送出。", aiNamesOnly:"只有名稱、沒有用量，預設不帶入（打開才會用這些名稱取代目前配方）", aiTempMissing:"溫度沒寫",
+    aiApply:"帶入", aiCancel:"取消",
+    aiReplaceNote:"只取代有打開、有讀到的區塊；已存檔的配方不受影響", aiPrivacy:"照片可能含客戶資料，請使用公司允許的 AI 服務",
+    aiDone:"已帶入，請再檢查一次內容。"
   },
   en: {
     appTitle:"Exhaust Trial Tool", appSubtitle:"Recipe dosing · bath ratio correction · fabric speed reference",
@@ -226,8 +246,80 @@ const TRANSLATIONS = {
     generatingImg:"Generating image…", imgReady:"Image ready — long-press it or use the download button below",
     totalLiquorColLabel:"Total liquor", saltDoseColLabel:"Glauber's salt dose", saltTotalColLabel:"Glauber's salt total",
     dyeWeighGrpTitle:"Dye Weighing", auxWeighGrpTitle:"Auxiliary Weighing", itemNameCol:"Item", doseCol:"Dose", weighResultCol:"Weight",
-    ratioColLabel:"Liquor ratio", itemNamePh:"Item name", deleteTitle:"Delete", unnamedItem:"(unnamed)"
+    ratioColLabel:"Liquor ratio", sodaTotalNeedLabel:"Total soda ash needed", sodaTotalLabel:"Soda ash total", liquidAlkaliTotalLabel:"Caustic Soda total", tspTotalNeedLabel:"Total TSP needed", unitMin:"min", unitSec:"sec", fabricDescColLabel:"Fabric type", fixTimeColLabel:"Fixation time", itemNamePh:"Item name", deleteTitle:"Delete", unnamedItem:"(unnamed)",
+    aiImportBtn:"Photo AI Import", aiImportTitle:"Photo AI Import",
+    aiImportSubtitle:"Works with customer job cards, handwritten notes, or machine screens. Anything the AI can't read clearly is marked \"?\" — please check before applying.",
+    aiStep1Title:"Copy the prompt, then ask your AI", aiStep1Desc:"Open the AI you normally use (Gemini, ChatGPT, Claude, Copilot all work) → attach the photo → paste the prompt and send",
+    aiCopyPrompt:"Copy AI prompt", aiCopied:"✓ Copied",
+    aiStep2Title:"Paste the AI's code", aiStep2Desc:"Paste the whole reply (extra text before or after is fine) — it's read automatically. Fill in anything missing by hand, or tell the AI which parts are missing and ask again.",
+    aiStep3Title:"Check what was read", aiStep3Empty:"After you paste the code, what was read will be listed here.",
+    aiParseError:"Couldn't find the code — please paste the AI's whole reply.", aiNoData:"The code has no fields that can be imported.",
+    aiWrongTool:"This is a CPB tool code (CPB1). Paste it into the CPB tool, or copy this tool's exhaust-dyeing prompt for the AI.",
+    aiSecOrder:"Order & basic info", aiSecRecipe:"Dyes & auxiliaries", aiSecSalt:"Salt / alkali", aiSecProcess:"Process",
+    aiUseSwitch:"Apply", aiStatusCheck:"? Check", aiStatusNone:"Not read", aiSecEmpty:"Not in this photo — nothing on screen will change",
+    aiKeepCurrent:"Not given, keep current setting", aiUseEverzol:"Not given, use Everzol suggestion", aiStageKeep:"Not read, keep current content",
+    aiDyeSub:"Dyes (% owf)", aiAuxSub:"Auxiliaries", aiNoWeight:"No fabric weight, can't convert",
+    aiFabricDesc:"Fabric type", aiTotalLiquor:"Total liquor", aiRatio:"Liquor ratio",
+    aiLiquidAlkali:"Caustic Soda (38°Bé)", aiNotApplicable:"Not used by this alkali method",
+    aiStepRampMissing:"ramp not given", aiNoAmount:"no amount", aiTimeMissing:"time not given", aiRampUp:"heat", aiRampDown:"cool", aiRampAny:"ramp", aiHold:"hold", aiMin:"min",
+    aiRateConv:"from {r}°C/min", aiNeedStart:"fill in starting temp to convert", aiTempInferred:"same as previous",
+    aiStartFillHint:"not in photo — fill in here", aiEchoPrompt:"This is the AI prompt itself, not the AI's reply. The AI may not have received the photo: start a new chat, attach the photo and wait for it to upload, then paste the prompt and send.", aiNamesOnly:"Names only, no amounts — off by default (switch on to replace the current recipe with these names)", aiTempMissing:"temp not given",
+    aiApply:"Apply", aiCancel:"Cancel",
+    aiReplaceNote:"Only sections that are switched on and were read get replaced; saved recipes are not affected", aiPrivacy:"Photos may contain customer data — use an AI service your company allows",
+    aiDone:"Imported — please check everything once more."
   }
+};
+
+// 拍照 AI 匯入用的固定指令：使用者複製這段，連同照片貼給自己常用的 AI（不綁定哪一家），
+// AI 回一行 EXP1{...} 代碼，再貼回工具解析。改欄位名稱時，app.js 的解析（parseAiImport）要一起改。
+// 注意：這裡用反引號字串，內容不可以出現反引號或「錢字號＋左大括號」。
+const AI_PROMPT = {
+  zh: `請讀取這張照片（可能是浸染（溢流／噴射）染色的客戶工卡、配方單、手寫筆記，或染色機控制螢幕），只輸出一行代碼：開頭固定 EXP1，後面直接接 JSON，不要任何說明文字。
+照片上沒有的欄位整個省略，不可猜測或補值；照片只有部分內容就只輸出那部分（例如只有染程就只輸出 process）。
+
+JSON 結構（全部選填）：
+{"order":{"customerName":"客戶","colorOrder":"色號或訂單號","fabricDesc":"布料／紗支／成分，照原文","fabricWeight":"布重或投染量，單位 kg","liquorRatio":"浴比 1:X 的 X","totalLiquor":"總水量，單位 L","fabricTreatment":"unmerc（未絲光棉）或 merc（絲光棉／嫘縈），照片有明寫才填"},
+"dyes":[{"name":"染料名稱，照原文含品牌字","value":"用量","unit":"owf（%）、g 或 kg"}],
+"auxiliaries":[{"name":"助劑名稱","value":"用量","unit":"owf（%）、gL（g/L）或 mlL（ml/L）"}],
+"saltAlkali":{"saltDose":"芒硝或鹽 g/L","alkaliMode":"alone（只用純鹼）、combined（純鹼＋液鹼）或 tsp（磷酸三鈉）","sodaAsh":"純鹼 g/L","liquidAlkali":"液鹼用量","liquidAlkaliUnit":"mlL 或 gL","tsp":"磷酸三鈉 g/L","fixTime":"固著時間，分"},
+"process":{"pretreat":階段,"dye":階段,"wash":階段},
+"uncertain":["不確定的欄位路徑"]}
+階段的格式：{"startTemp":"起始溫度 °C","steps":[{"note":"動作備註","targetTemp":"這步結束的溫度 °C","rampMin":"升溫或降溫的分鐘數","rampRate":"升降溫速率 °C/分","holdMin":"保溫分鐘數","drain":true}]}
+
+規則：
+1. 看不到就省略，不要編數字。數字只填數字，不帶單位（單位放 unit 欄位）。
+2. 用詞依意思對應（簡體、泰文、英文都一樣）：元明粉／芒硝／Glauber's salt／Na2SO4、鹽／食鹽／NaCl → saltDose；纯碱／純鹼／soda ash／Na2CO3 → sodaAsh；烧碱／液鹼／NaOH／caustic soda → liquidAlkali。鹽和鹼劑不要放進 auxiliaries。
+3. auxiliaries 只放染浴用的助劑（勻染劑、螯合劑、滲透劑等）。水洗、酸洗、皂洗用的藥劑（冰醋酸、皂洗劑等）不要放 auxiliaries，寫進 process.wash 對應步驟的 note，例如「皂洗 AX-SN31 1.5 g/L」。
+4. 分批加入的比例（例如鹽 30%、70%，鹼 1/3、2/3，或第一次 1 g/L、第二次 3 g/L、剩餘）不是總濃度，不要填進 saltDose 或 sodaAsh，只寫在該步驟的 note（例如「加鹽 30%」「加純鹼 1 g/L」）。照片寫明總濃度 g/L 才填 saltDose、sodaAsh。
+5. 染程：照片有分前處理（精練、漂白、ฟอก）、染色（ย้อม）、水洗或皂洗（SOAP）就分別放 pretreat、dye、wash；只有一段曲線就放 dye。曲線上每個加藥點、升溫、保溫、降溫依序拆成 steps：targetTemp 是這步結束時的溫度，rampMin 是升溫或降溫到這個溫度花的分鐘，holdMin 是之後保溫的分鐘；同溫度加藥 rampMin 填 0，targetTemp 也要填當時的溫度（溫度沒變也要填）。曲線斜線旁寫的溫度數字（例如 1.5°C、1°C、2°/min）是升降溫速率，填 rampRate，不要填 rampMin；斜線旁寫分鐘才填 rampMin；兩個都沒寫就省略。曲線上每個轉折、每個加藥箭頭都要各拆一步，不要合併，也不要漏掉前處理段。
+6. 排液是一段曲線結束時往下指的箭頭（之後換新水重新開始），或寫排液、排水、ทิ้งน้ำ、drain、overflow，這時 drain 填 true；否則省略 drain。加藥點通常畫成從下往上指的箭頭，或斜線三角形（分批加入），不是排液。
+7. note 用繁體中文簡短寫（例如「加染料」「加芒硝 1/2」「加鹼劑」「皂洗」），化學品代號照原文（例如 PK-01、NA-01）。
+8. 看不清楚或不確定的值，照讀到的填，並把欄位路徑放進 uncertain，序號從 0 起算，例如 "order.liquorRatio"、"dyes.2.value"、"process.dye.startTemp"、"process.dye.steps.3.targetTemp"。
+9. 每家客戶的表格版面不同，依意義判斷，不要套固定位置。表格先數清楚有幾列，有名稱或任何數字就算一項，不可以跳過。手寫旁註（例如「化驗室」）不是配方，略過。標題或製程名稱上的染料名（例如「PROCESS 12 EVERZOL BLUE LX」）不是配方，沒有寫用量就不要放進 dyes。
+10. 只輸出代碼本身。格式範例（數字是假的，請換成照片上讀到的）：EXP1{"order":{"fabricWeight":"123"},"dyes":[{"name":"Dye A","value":"9.99","unit":"owf"}],"uncertain":["dyes.0.value"]}`,
+  en: `Read this photo (it may be an exhaust-dyeing (overflow/jet) job card, recipe sheet, handwritten note, or a dyeing machine control screen) and output one line of code only: start with EXP1, followed directly by JSON, with no explanation.
+Leave out any field that is not in the photo — never guess or fill in values. If the photo only shows part of the data, output only that part (for example, only process).
+
+JSON structure (everything optional):
+{"order":{"customerName":"customer","colorOrder":"color no. or order no.","fabricDesc":"fabric / yarn count / composition, as written","fabricWeight":"fabric or batch weight in kg","liquorRatio":"the X in liquor ratio 1:X","totalLiquor":"total water in L","fabricTreatment":"unmerc (unmercerized cotton) or merc (mercerized / rayon), only if written"},
+"dyes":[{"name":"dye name as written, including brand","value":"amount","unit":"owf (%), g or kg"}],
+"auxiliaries":[{"name":"auxiliary name","value":"amount","unit":"owf (%), gL (g/L) or mlL (ml/L)"}],
+"saltAlkali":{"saltDose":"Glauber's salt or salt g/L","alkaliMode":"alone (soda ash only), combined (soda ash + caustic soda) or tsp (trisodium phosphate)","sodaAsh":"soda ash g/L","liquidAlkali":"caustic soda amount","liquidAlkaliUnit":"mlL or gL","tsp":"TSP g/L","fixTime":"fixation time, min"},
+"process":{"pretreat":STAGE,"dye":STAGE,"wash":STAGE},
+"uncertain":["paths of uncertain fields"]}
+STAGE format: {"startTemp":"starting temp °C","steps":[{"note":"action note","targetTemp":"temp at the end of this step °C","rampMin":"heating or cooling minutes","rampRate":"heating/cooling rate °C/min","holdMin":"hold minutes","drain":true}]}
+
+Rules:
+1. If you can't see it, leave it out — don't make up numbers. Numbers only, no units (units go in the unit fields).
+2. Map terms by meaning (Chinese, Thai or English): 元明粉/芒硝/Glauber's salt/Na2SO4, salt/NaCl → saltDose; 纯碱/soda ash/Na2CO3 → sodaAsh; 烧碱/NaOH/caustic soda → liquidAlkali. Never put salt or alkali in auxiliaries.
+3. auxiliaries is only for dye-bath auxiliaries (leveling agent, sequestrant, wetting agent, etc.). Chemicals for rinsing, neutralizing or soaping (acetic acid, soaping agent, etc.) do not go in auxiliaries — write them in the note of the matching process.wash step, e.g. "Soaping AX-SN31 1.5 g/L".
+4. Split-dosing portions (e.g. salt 30% / 70%, alkali 1/3 / 2/3, or 1 g/L first, 3 g/L second, then the rest) are not total concentrations — don't put them in saltDose or sodaAsh, only in that step's note (e.g. "Add salt 30%", "Add soda ash 1 g/L"). Only fill saltDose / sodaAsh when the total g/L is written.
+5. Process: if the photo separates pretreatment (scouring, bleaching, ฟอก), dyeing (ย้อม) and washing/soaping (SOAP), put them in pretreat, dye and wash; a single curve goes in dye. Split every dosing point, heating, hold and cooling on the curve into steps, in order: targetTemp is the temperature at the end of the step, rampMin is the minutes taken to heat or cool to it, holdMin is the hold time after that; dosing at the same temperature has rampMin 0 and still needs targetTemp (the current temperature). A temperature figure written beside a slope (e.g. 1.5°C, 1°C, 2°/min) is the heating/cooling rate — fill rampRate, not rampMin; only fill rampMin when minutes are written beside the slope; if neither is written, leave both out. Make a separate step for every bend and every dosing arrow on the curve — don't merge steps, and don't skip the pretreatment section.
+6. A drain is a downward arrow where a curve section ends (fresh water starts after it), or text such as drain / overflow / ทิ้งน้ำ — then set drain to true; otherwise leave drain out. Dosing points are usually drawn as upward arrows from below, or sloped triangles (gradual dosing) — those are not drains.
+7. Write notes in short English (e.g. "Add dye", "Add salt 1/2", "Add alkali", "Soaping"); keep chemical codes as written (e.g. PK-01, NA-01).
+8. If a value is unclear or uncertain, fill in what you read and add its path to uncertain, counting from 0, e.g. "order.liquorRatio", "dyes.2.value", "process.dye.startTemp", "process.dye.steps.3.targetTemp".
+9. Every customer\u2019s sheet layout is different — go by meaning, not fixed positions. Count the table rows first; any row with a name or any number counts and must not be skipped. Handwritten side notes (e.g. "lab") are not part of the recipe — skip them. Dye names in a title or process name (e.g. "PROCESS 12 EVERZOL BLUE LX") are not a recipe — if no amount is written, don't put them in dyes.
+10. Output only the code. Format example (the numbers are fake — use what you read from the photo): EXP1{"order":{"fabricWeight":"123"},"dyes":[{"name":"Dye A","value":"9.99","unit":"owf"}],"uncertain":["dyes.0.value"]}`
 };
 
 // 內建範本：依 Everzol 技術手冊 A-4（水洗）、A-6/A-7（染法一～五）整理，

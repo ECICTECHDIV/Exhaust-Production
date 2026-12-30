@@ -50,6 +50,11 @@ function fmt(n, digits){
   if(n === null || n === undefined || isNaN(n)) return "–";
   return Number(n).toLocaleString("zh-Hant", {minimumFractionDigits:digits, maximumFractionDigits:digits});
 }
+// 浴比這類可能帶小數的數字：最多顯示到小數 2 位、不補 0（8 → 8，5.67 → 5.67）
+function fmtTrim(n, maxDigits){
+  if(n === null || n === undefined || isNaN(n)) return "–";
+  return Number(n).toLocaleString("zh-Hant", {maximumFractionDigits:maxDigits});
+}
 function padUnitSpace(text){
   return text.replace(/(\d)([a-zA-Z%])/, "$1 $2");
 }
@@ -104,6 +109,8 @@ function applyLanguage(){
   if(document.getElementById("panel-print").classList.contains("active")) renderPrintCard();
   if(document.getElementById("panel-process").classList.contains("active")) renderProcessCurve();
   updateJumpNavOffset();
+  // 預覽跟著切換語言：有解析結果就重新解析（換算說明是解析時產生的），保留使用者切過的開關
+  if(aiImportParsed) parseAiImport(true); else renderAiPreview();
 }
 function setLanguage(lang){
   state.lang = lang;
@@ -442,8 +449,8 @@ function recalcAll(skipLookup){
   const saltTotalKg = saltDose * totalLiquor / 1000;
 
   document.getElementById("totalLiquorLabelEl").textContent = (state.lang === "en")
-    ? `Total liquor (fabric ${fmt(fabricWeightKg,0)}kg × ratio 1:${fmt(ratio,0)})`
-    : `總浴液量（布重 ${fmt(fabricWeightKg,0)}kg × 浴比 1:${fmt(ratio,0)}）`;
+    ? `Total liquor (fabric ${fmt(fabricWeightKg,0)}kg × ratio 1:${fmtTrim(ratio,2)})`
+    : `總浴液量（布重 ${fmt(fabricWeightKg,0)}kg × 浴比 1:${fmtTrim(ratio,2)}）`;
   document.getElementById("totalLiquorOut").innerHTML = `${fmt(totalLiquor,0)}<small>L</small>`;
   document.getElementById("saltTotalOut").innerHTML = `${fmt(saltTotalKg,1)}<small>kg</small>`;
 
@@ -452,18 +459,18 @@ function recalcAll(skipLookup){
   if(state.alkaliMode === "alone"){
     const dose = Number(document.getElementById("sodaAloneDose").value) || 0;
     alkaliTotalKg = dose * totalLiquor / 1000;
-    alkaliTotalsHtml = `<div class="result-box"><div class="k">純鹼總需求量</div><div class="v">${fmt(alkaliTotalKg,1)}<small>kg</small></div></div>`;
+    alkaliTotalsHtml = `<div class="result-box"><div class="k">${T("sodaTotalNeedLabel")}</div><div class="v">${fmt(alkaliTotalKg,1)}<small>kg</small></div></div>`;
   } else if(state.alkaliMode === "combined"){
     const sodaDose = Number(document.getElementById("sodaCombinedDose").value) || 0;
     const liquidDose = Number(document.getElementById("liquidAlkaliDose").value) || 0;
     alkaliTotalKg = sodaDose * totalLiquor / 1000;
     liquidAlkaliTotalL = liquidDose * totalLiquor / 1000; // ml/L × L = ml → /1000 = L
-    alkaliTotalsHtml = `<div class="result-box"><div class="k">純鹼總量</div><div class="v">${fmt(alkaliTotalKg,1)}<small>kg</small></div></div>
-      <div class="result-box"><div class="k">液鹼總量</div><div class="v">${fmt(liquidAlkaliTotalL,1)}<small>L</small></div></div>`;
+    alkaliTotalsHtml = `<div class="result-box"><div class="k">${T("sodaTotalLabel")}</div><div class="v">${fmt(alkaliTotalKg,1)}<small>kg</small></div></div>
+      <div class="result-box"><div class="k">${T("liquidAlkaliTotalLabel")}</div><div class="v">${fmt(liquidAlkaliTotalL,1)}<small>L</small></div></div>`;
   } else {
     const dose = Number(document.getElementById("tspDose").value) || 0;
     alkaliTotalKg = dose * totalLiquor / 1000;
-    alkaliTotalsHtml = `<div class="result-box"><div class="k">磷酸三鈉總需求量</div><div class="v">${fmt(alkaliTotalKg,1)}<small>kg</small></div></div>`;
+    alkaliTotalsHtml = `<div class="result-box"><div class="k">${T("tspTotalNeedLabel")}</div><div class="v">${fmt(alkaliTotalKg,1)}<small>kg</small></div></div>`;
   }
   document.getElementById("alkaliTotalBoxes").innerHTML = alkaliTotalsHtml;
 
@@ -525,8 +532,8 @@ function updateBathReference(){
   if(fabricWeightKg > 0){
     sourceInfoEl.style.display = "";
     sourceInfoEl.innerHTML = (state.lang === "en")
-      ? `fabric ${fmt(fabricWeightKg,0)}kg<br>ratio 1:${fmt(ratio,0)}`
-      : `布重 ${fmt(fabricWeightKg,0)}kg<br>浴比 1:${fmt(ratio,0)}`;
+      ? `fabric ${fmt(fabricWeightKg,0)}kg<br>ratio 1:${fmtTrim(ratio,2)}`
+      : `布重 ${fmt(fabricWeightKg,0)}kg<br>浴比 1:${fmtTrim(ratio,2)}`;
   }else{
     sourceInfoEl.style.display = "none";
   }
@@ -1836,6 +1843,538 @@ function printWorkOrder(){
   }
   renderPrintCard();
   window.print();
+}
+
+/* ============ 拍照 AI 匯入（2026-12-30，做法比照 CPB 工具） ============ */
+// 不在工具裡呼叫 AI API（純靜態網頁不放金鑰）：工具提供固定指令（data.js 的 AI_PROMPT）→
+// 使用者用自己的 AI 附照片貼指令 → 把 AI 回的代碼（EXP1{...}）貼回來 → 解析、預覽 → 確認後帶入。
+// 帶入原則：以目前畫面資料為底，只覆蓋「有讀到、而且開關打開」的區塊；沒讀到或關掉的區塊完全不動。
+// 數字以 AI 讀到的為準，工具不自己改；只有換算（水量→浴比、秤重→% owf、升溫速率→分鐘、g/L→ml/L）
+// 會在預覽顯示「原值 → 換算值」並標「? 確認」。
+let aiImportParsed = null;
+let aiParseTimer = null;
+let aiUse = { order:true, recipe:true, salt:true, process:true };
+let aiStartOverride = {}; // 照片沒寫起始溫度時，使用者在預覽補填的值（依階段）
+function setAiStartTemp(key, value){
+  aiStartOverride[key] = value;
+  parseAiImport(true);
+}
+const AI_STAGE_KEYS = ["pretreat","dye","wash"];
+const AI_STAGE_IDS = {
+  pretreat: { start:"pretreatStartTemp", rows:"pretreatRows", title:"pretreatTitle" },
+  dye:      { start:"dyeStartTemp",      rows:"dyeRows",      title:"dyeStageTitle" },
+  wash:     { start:"washStartTemp",     rows:"washRows",     title:"washStageTitle" }
+};
+const AI_LIQUID_ALKALI_DENSITY = 1.357; // 液鹼 38°Bé 比重，g/L → ml/L 換算用
+
+function openAiImport(){
+  document.getElementById("aiImportSheet").classList.remove("hidden-el");
+  document.body.style.overflow = "hidden";
+  // 重開時保留貼上內容；重新解析一次，讓「畫面上目前的布重、起始溫度」這類換算依據是最新的
+  if(document.getElementById("aiPasteBox").value.trim()) parseAiImport(true);
+}
+function closeAiImport(){
+  document.getElementById("aiImportSheet").classList.add("hidden-el");
+  document.body.style.overflow = "";
+}
+document.addEventListener("keydown", (e)=>{
+  if(e.key === "Escape" && !document.getElementById("aiImportSheet").classList.contains("hidden-el")) closeAiImport();
+});
+
+async function copyAiPrompt(){
+  const text = AI_PROMPT[state.lang] || AI_PROMPT.zh;
+  const span = document.querySelector("#aiCopyBtn span");
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    span.removeAttribute("data-i18n");
+    span.textContent = T("aiCopied");
+    setTimeout(()=>{
+      span.setAttribute("data-i18n", "aiCopyPrompt");
+      span.textContent = T("aiCopyPrompt");
+    }, 1800);
+  } catch(err){
+    console.error("Copy prompt failed:", err);
+    alert(state.lang === "en" ? "Copy failed — please try again." : "複製失敗，請再試一次。");
+  }
+}
+
+function scheduleAiParse(){
+  clearTimeout(aiParseTimer);
+  aiStartOverride = {};
+  aiParseTimer = setTimeout(parseAiImport, 300);
+}
+
+// 寬鬆解析：各家 AI 回覆習慣不同，前後可能有說明文字、用 ``` 框起來、用全形引號
+function extractAiJson(raw){
+  const text = String(raw || "")
+    .replace(/```[a-zA-Z]*/g, "")
+    .replace(/[\u201C\u201D\u201E\u201F\u300C\u300D\uFF02]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'");
+  const tryParse = (start)=>{
+    if(start < 0) return null;
+    const end = text.lastIndexOf("}");
+    if(end <= start) return null;
+    try{ return JSON.parse(text.slice(start, end + 1)); } catch(e){ return null; }
+  };
+  const tag = text.indexOf("EXP1");
+  if(tag >= 0){
+    const obj = tryParse(text.indexOf("{", tag));
+    if(obj) return obj;
+  }
+  return tryParse(text.indexOf("{"));
+}
+
+// 只取數字、去掉單位（65 % → 65）。逗號：後面剛好 3 位數字視為千分位（1,500 → 1500），
+// 其他夾在數字間的逗號視為小數點（1,5 → 1.5；0,125 → 0.125）。這裡的欄位都不會是負數，負號直接忽略
+function aiNum(v){
+  if(v === null || v === undefined || typeof v === "boolean") return "";
+  if(typeof v === "number") return isFinite(v) ? String(Math.abs(v)) : "";
+  let str = String(v).replace(/\s/g, "");
+  str = str.replace(/(^|[^\d])0,(?=\d)/g, "$10.");
+  str = str.replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
+  str = str.replace(/(\d),(\d)/g, "$1.$2");
+  const m = str.match(/\d+(\.\d+)?|\.\d+/);
+  return m ? (m[0].startsWith(".") ? "0" + m[0] : m[0]) : "";
+}
+function aiText(v){
+  if(v === null || v === undefined || typeof v === "object") return "";
+  return String(v).trim();
+}
+// 換算說明的括號：中文用全形、英文用半形
+function aiParen(text){ return state.lang === "en" ? ` (${text})` : `（${text}）`; }
+function aiObj(v){ return (v && typeof v === "object" && !Array.isArray(v)) ? v : null; }
+// 換算結果去掉多餘的 0（0.70 → 0.7），最多保留 digits 位小數
+function aiTrim(n, digits){ return String(Number(Number(n).toFixed(digits))); }
+
+function aiDyeUnit(raw){
+  const u = String(raw || "").toLowerCase().replace(/\s/g, "");
+  if(!u) return "";
+  if(/owf|%/.test(u)) return "owf";
+  if(/kg|公斤/.test(u)) return "kg";
+  if(/^g$|^gr|gram|公克|^克/.test(u)) return "g";
+  return "";
+}
+function aiAuxUnit(raw){
+  const u = String(raw || "").toLowerCase().replace(/\s/g, "");
+  if(!u) return "";
+  if(/owf|%/.test(u)) return "owf";
+  if(/ml|cc/.test(u)) return "mlL";
+  if(/g/.test(u)) return "gL";
+  return "";
+}
+
+function parseAiImport(keepSwitches){
+  clearTimeout(aiParseTimer);
+  const raw = document.getElementById("aiPasteBox").value;
+  const errEl = document.getElementById("aiParseError");
+  aiImportParsed = null;
+  errEl.classList.add("hidden-el");
+  const showError = (key)=>{
+    errEl.textContent = T(key);
+    errEl.classList.remove("hidden-el");
+    renderAiPreview();
+  };
+
+  if(!raw.trim()){ renderAiPreview(); return; }
+  // AI 沒讀照片、把指令原封不動抄回來（常見原因：照片沒附上）
+  if(/JSON 結構|JSON structure|只輸出一行代碼|output one line of code/.test(raw)) return showError("aiEchoPrompt");
+  if(raw.indexOf("CPB1") >= 0 && raw.indexOf("EXP1") < 0) return showError("aiWrongTool");
+  const obj = extractAiJson(raw);
+  if(!aiObj(obj)) return showError("aiParseError");
+
+  const uncertain = new Set(Array.isArray(obj.uncertain) ? obj.uncertain.map(s=>String(s).trim()) : []);
+  const unc = (...paths)=> paths.some(p=> uncertain.has(p));
+  const screenWeight = Number(document.getElementById("fabricWeight").value) || 0;
+
+  // ---- 訂單與基本資料 ----
+  const o = aiObj(obj.order) || {};
+  const order = { rows:{} };
+  ["customerName","colorOrder","fabricDesc"].forEach(k=>{
+    const v = aiText(o[k]);
+    if(v) order.rows[k] = { value:v, warn:unc("order."+k) };
+  });
+  const weight = aiNum(o.fabricWeight);
+  if(weight !== "" && Number(weight) > 0) order.rows.fabricWeight = { value:weight, warn:unc("order.fabricWeight") };
+  const weightForCalc = (order.rows.fabricWeight ? Number(weight) : 0) || screenWeight;
+  // 浴比：照片寫的浴比為準；工具的浴比欄是整數，有小數就四捨五入並標確認。
+  // 只有總水量時，用 總水量 ÷ 布重（代碼裡的，沒有就用畫面上的）換算
+  // 照片寫的浴比原樣帶入（例如 5.67，不四捨五入，總浴液量才會跟照片一致）
+  const ratioRaw = aiNum(o.liquorRatio), totalRaw = aiNum(o.totalLiquor);
+  if(ratioRaw !== "" && Number(ratioRaw) >= 1){
+    const r = aiTrim(ratioRaw, 2);
+    order.rows.liquorRatio = { value:r, warn:unc("order.liquorRatio"), display:`1 : ${r}` };
+  } else if(totalRaw !== "" && Number(totalRaw) > 0){
+    if(weightForCalc > 0 && Number(totalRaw) / weightForCalc >= 1){
+      const r = aiTrim(Number(totalRaw) / weightForCalc, 2);
+      order.rows.liquorRatio = { value:r, warn:true,
+        display:`1 : ${r}`, conv:aiParen(`${aiTrim(totalRaw,1)} L ÷ ${aiTrim(weightForCalc,2)} kg`) };
+    } else {
+      order.totalOnly = `${aiTrim(totalRaw,1)} L`;
+    }
+  }
+  const treat = aiText(o.fabricTreatment).toLowerCase();
+  if(treat === "unmerc" || treat === "merc") order.rows.fabricTreatment = { value:treat, warn:unc("order.fabricTreatment") };
+  order.has = Object.keys(order.rows).length > 0;
+
+  // ---- 染料與助劑 ----
+  const recipe = { dyes:[], aux:[] };
+  (Array.isArray(obj.dyes) ? obj.dyes : []).forEach((d, idx)=>{
+    if(!aiObj(d)) return;
+    const name = aiText(d.name), val = aiNum(d.value);
+    if(!name && val === "") return;
+    const unitRaw = aiText(d.unit);
+    let unit = aiDyeUnit(unitRaw);
+    const row = { name, value:"", warn:unc(`dyes.${idx}`,`dyes.${idx}.name`,`dyes.${idx}.value`,`dyes.${idx}.unit`) };
+    if(val === ""){ row.noValue = true; }
+    else if(unit === "g" || unit === "kg"){
+      // 照片只寫秤重：用布重換算成 % owf（布重用代碼裡的，沒有就用畫面上的）
+      const grams = Number(val) * (unit === "kg" ? 1000 : 1);
+      if(weightForCalc > 0){
+        row.value = aiTrim(grams / (weightForCalc * 1000) * 100, 4);
+        row.display = `${row.value} %`;
+        row.conv = aiParen(`${aiTrim(val,3)} ${unit} ÷ ${aiTrim(weightForCalc,2)} kg`);
+        row.warn = true;
+      } else {
+        row.display = `${aiTrim(val,3)} ${unit}`;
+        row.failed = true; // 缺布重，無法換算 → 只帶名稱，用量留空
+      }
+    } else {
+      // 浸染染料一律 % owf；代碼沒寫單位就當 % owf，但標確認
+      row.value = val;
+      row.display = `${val} %`;
+      if(!unit) row.warn = true;
+    }
+    recipe.dyes.push(row);
+  });
+  (Array.isArray(obj.auxiliaries) ? obj.auxiliaries : []).forEach((a, idx)=>{
+    if(!aiObj(a)) return;
+    const name = aiText(a.name), val = aiNum(a.value);
+    if(!name && val === "") return;
+    let mode = aiAuxUnit(a.unit);
+    const row = { name, value:val, mode: mode || "gL", warn:!mode || unc(`auxiliaries.${idx}`,`auxiliaries.${idx}.name`,`auxiliaries.${idx}.value`,`auxiliaries.${idx}.unit`) };
+    const unitLabel = { owf:"% owf", gL:"g/L", mlL:"ml/L" }[row.mode];
+    if(val !== "") row.display = `${val} ${unitLabel}`; else row.noValue = true;
+    recipe.aux.push(row);
+  });
+  recipe.has = recipe.dyes.length > 0 || recipe.aux.length > 0;
+  // 只有名稱、完全沒有用量（例如製程範本標題上的染料名）：不是配方，這塊預設關閉，避免把畫面上的配方換成空白
+  recipe.namesOnly = recipe.has && [...recipe.dyes, ...recipe.aux].every(r=> r.noValue);
+
+  // ---- 鹽鹼 ----
+  const sa = aiObj(obj.saltAlkali) || {};
+  const salt = { rows:{} };
+  const saltDose = aiNum(sa.saltDose);
+  if(saltDose !== "") salt.rows.saltDose = { value:saltDose, warn:unc("saltAlkali.saltDose") };
+  const fixTime = aiNum(sa.fixTime);
+  if(fixTime !== "") salt.rows.fixTime = { value:fixTime, warn:unc("saltAlkali.fixTime") };
+  const soda = aiNum(sa.sodaAsh), liquid = aiNum(sa.liquidAlkali), tsp = aiNum(sa.tsp);
+  let mode = aiText(sa.alkaliMode).toLowerCase();
+  let modeInferred = false;
+  if(!["alone","combined","tsp"].includes(mode)){
+    mode = tsp !== "" ? "tsp" : (liquid !== "" ? "combined" : (soda !== "" ? "alone" : ""));
+    modeInferred = !!mode;
+  }
+  if(mode){
+    salt.mode = mode;
+    salt.modeWarn = modeInferred || unc("saltAlkali.alkaliMode");
+    if(mode !== "tsp" && soda !== "") salt.rows.soda = { value:soda, warn:unc("saltAlkali.sodaAsh") };
+    if(mode === "combined" && liquid !== ""){
+      const lu = aiText(sa.liquidAlkaliUnit).toLowerCase();
+      if(/g/.test(lu) && !/ml/.test(lu)){
+        const ml = aiTrim(Number(liquid) / AI_LIQUID_ALKALI_DENSITY, 2);
+        salt.rows.liquid = { value:ml, warn:true, display:`${ml} ml/L`, conv:aiParen(`${liquid} g/L ÷ ${AI_LIQUID_ALKALI_DENSITY}`) };
+      } else {
+        salt.rows.liquid = { value:liquid, warn:!lu || unc("saltAlkali.liquidAlkali") };
+      }
+    }
+    if(mode === "tsp" && tsp !== "") salt.rows.tsp = { value:tsp, warn:unc("saltAlkali.tsp") };
+    // 代碼寫了、但這個鹼劑方式用不到的值，預覽列出來提醒，不帶入
+    salt.unused = [];
+    if(mode === "tsp" && soda !== "") salt.unused.push(["sodaAloneLabel", `${soda} g/L`]);
+    if(mode !== "combined" && liquid !== "") salt.unused.push(["aiLiquidAlkali", liquid]);
+    if(mode !== "tsp" && tsp !== "") salt.unused.push(["tspLabel", `${tsp} g/L`]);
+  }
+  salt.has = !!salt.mode || Object.keys(salt.rows).length > 0;
+
+  // ---- 染程 ----
+  const pr = aiObj(obj.process) || {};
+  const process = { stages:{} };
+  AI_STAGE_KEYS.forEach(key=>{
+    const st = aiObj(pr[key]);
+    if(!st) return;
+    const base = `process.${key}`;
+    const startRaw = aiNum(st.startTemp);
+    const screenStart = document.getElementById(AI_STAGE_IDS[key].start).value;
+    // 照片沒寫起始溫度時，使用者可以在預覽直接填（aiStartOverride）。
+    // 換算只認「代碼寫的」或「使用者在預覽填的」起始溫度，不拿畫面上原本的值去猜
+    const startUser = startRaw === "" ? aiNum(aiStartOverride[key]) : "";
+    const startUsed = startRaw !== "" ? startRaw : startUser;
+    const effStart = startUsed !== "" ? Number(startUsed) : null;
+    const steps = [];
+    let prevTemp = effStart;
+    (Array.isArray(st.steps) ? st.steps : []).forEach((s, idx)=>{
+      if(!aiObj(s)) return;
+      const p = `${base}.steps.${idx}`;
+      const step = {
+        note: aiText(s.note),
+        targetTemp: aiNum(s.targetTemp),
+        rampMin: aiNum(s.rampMin),
+        holdMin: aiNum(s.holdMin),
+        drain: s.drain === true || String(s.drain).toLowerCase() === "true",
+        warn: unc(p, `${p}.note`, `${p}.targetTemp`, `${p}.rampMin`, `${p}.rampRate`, `${p}.holdMin`, `${p}.drain`)
+      };
+      const rate = aiNum(s.rampRate);
+      if(!step.note && step.targetTemp === "" && step.rampMin === "" && step.holdMin === "" && rate === "" && !step.drain) return;
+      let target = step.targetTemp !== "" ? Number(step.targetTemp) : null;
+      // 爬升 0 分＝溫度沒變：溫度沒寫時沿用前一步溫度（推導出來的，標確認）
+      if(target === null && step.rampMin !== "" && Number(step.rampMin) === 0 && prevTemp !== null){
+        target = prevTemp;
+        step.targetTemp = aiTrim(prevTemp, 1);
+        step.tempInferred = true;
+      }
+      if(target === null) step.missTemp = true;
+      step.fromTemp = prevTemp;
+      if(step.rampMin === ""){
+        if(rate !== "" && Number(rate) > 0 && target !== null && prevTemp !== null){
+          // 照片只寫升降溫速率：爬升分鐘 = 溫差 ÷ 速率
+          step.rampMin = String(Math.round(Math.abs(target - prevTemp) / Number(rate)));
+          step.rateConv = T("aiRateConv").replace("{r}", aiTrim(rate,2));
+        } else if(target !== null && prevTemp !== null && target === prevTemp){
+          step.rampMin = "0"; // 同溫度，不用爬升
+        } else {
+          step.missRamp = true;
+          if(rate !== "" && Number(rate) > 0) step.rateWait = aiTrim(rate,2); // 有速率但缺溫度，補了起始溫度就能算
+        }
+      }
+      steps.push(step);
+      if(target !== null) prevTemp = target;
+      // 排液後新水進缸，從這一段的起始溫度重新開始（跟染程曲線的畫法一致）
+      if(step.drain) prevTemp = effStart;
+    });
+    if(startRaw === "" && !steps.length) return;
+    process.stages[key] = { startTemp:startRaw, startUser, startWarn:unc(`${base}.startTemp`), screenStart, steps };
+  });
+  process.has = Object.keys(process.stages).length > 0;
+
+  if(!order.has && !order.totalOnly && !recipe.has && !salt.has && !process.has) return showError("aiNoData");
+  if(!keepSwitches) aiUse = { order:true, recipe:!recipe.namesOnly, salt:true, process:true };
+  aiImportParsed = { order, recipe, salt, process };
+  renderAiPreview();
+}
+
+function toggleAiUse(key, checked){
+  aiUse[key] = !!checked;
+  renderAiPreview();
+}
+
+function renderAiPreview(){
+  const box = document.getElementById("aiPreview");
+  const applyBtn = document.getElementById("aiApplyBtn");
+  if(!box) return;
+  if(!aiImportParsed){
+    box.innerHTML = `<p class="ai-step-desc" style="margin:0;">${escapeHtml(T("aiStep3Empty"))}</p>`;
+    if(applyBtn) applyBtn.disabled = true;
+    return;
+  }
+  const P = aiImportParsed;
+  const unitOf = { owf:"% owf", gL:"g/L", mlL:"ml/L" };
+  // state: ok / warn / none；valueHtml 已經處理好跳脫（下面一律用 esc 組字串）
+  const esc = escapeHtml;
+  const row = (label, valueHtml, st, statusText)=>{
+    const status = statusText || (st === "ok" ? "✓" : (st === "warn" ? T("aiStatusCheck") : T("aiStatusNone")));
+    return `<div class="ai-row ${st}"><div class="ai-row-label">${label}</div><div class="ai-row-value">${valueHtml}</div><div class="ai-status">${esc(status)}</div></div>`;
+  };
+  const val = (r, fallback)=> esc(r.display || fallback || r.value) + (r.conv ? ` <span class="ai-conv">${esc(r.conv)}</span>` : "");
+  const sub = (title)=> `<div class="ai-sub">${esc(title)}</div>`;
+  const section = (key, title, has, inner)=>{
+    if(!has){
+      return `<div class="ai-sec nodata"><div class="ai-sec-head"><span>${esc(title)}</span></div><div class="ai-empty">${esc(T("aiSecEmpty"))}</div></div>`;
+    }
+    return `<div class="ai-sec ${aiUse[key] ? "" : "off"}">
+      <div class="ai-sec-head"><span>${esc(title)}</span><label class="ai-switch"><span>${esc(T("aiUseSwitch"))}</span><input type="checkbox" ${aiUse[key] ? "checked" : ""} onchange="toggleAiUse('${key}', this.checked)"><i></i></label></div>
+      <div class="ai-sec-body">${inner}</div></div>`;
+  };
+
+  // 訂單與基本資料
+  const O = P.order.rows;
+  const fieldRow = (key, labelKey, fmtVal, emptyText)=>{
+    const r = O[key];
+    if(!r) return row(esc(T(labelKey)), esc(emptyText || ""), "none");
+    return row(esc(T(labelKey)), fmtVal ? fmtVal(r) : val(r), r.warn ? "warn" : "ok");
+  };
+  let orderHtml = fieldRow("customerName","customerPh")
+    + fieldRow("colorOrder","colorOrderPh")
+    + fieldRow("fabricDesc","aiFabricDesc")
+    + fieldRow("fabricWeight","fabricWeightLabel", r=> esc(`${r.value} kg`))
+    + fieldRow("liquorRatio","aiRatio");
+  if(!O.liquorRatio && P.order.totalOnly){
+    orderHtml += row(esc(T("aiTotalLiquor")), `${esc(P.order.totalOnly)} <span class="ai-conv">${esc(T("aiNoWeight"))}</span>`, "none");
+  }
+  orderHtml += fieldRow("fabricTreatment","fabricTreatmentLabel",
+    r=> esc(T(r.value === "merc" ? "mercBtn" : "unmercBtn")), T("aiKeepCurrent"));
+
+  // 染料與助劑
+  let recipeHtml = P.recipe.namesOnly ? `<div class="ai-empty">${esc(T("aiNamesOnly"))}</div>` : "";
+  recipeHtml += sub(T("aiDyeSub"));
+  recipeHtml += P.recipe.dyes.length
+    ? P.recipe.dyes.map((r, n)=> r.noValue
+        ? row(esc(r.name || `#${n+1}`), esc(T("aiNoAmount")), "warn")
+        : r.failed
+        ? row(esc(r.name || `#${n+1}`), `${esc(r.display)} <span class="ai-conv">${esc(T("aiNoWeight"))}</span>`, "warn")
+        : row(esc(r.name || `#${n+1}`), val(r), r.warn ? "warn" : "ok")).join("")
+    : `<div class="ai-empty">${esc(T("aiStageKeep"))}</div>`;
+  recipeHtml += sub(T("aiAuxSub"));
+  recipeHtml += P.recipe.aux.length
+    ? P.recipe.aux.map((r, n)=> r.noValue
+        ? row(esc(r.name || `#${n+1}`), esc(T("aiNoAmount")), "warn")
+        : row(esc(r.name || `#${n+1}`), val(r), r.warn ? "warn" : "ok")).join("")
+    : `<div class="ai-empty">${esc(T("aiStageKeep"))}</div>`;
+
+  // 鹽鹼
+  const S = P.salt;
+  const modeName = { alone:T("alkaliAloneBtn"), combined:T("alkaliCombinedBtn"), tsp:T("alkaliTspBtn") };
+  const sRow = (key, labelKey, unit, emptyText)=>{
+    const r = S.rows[key];
+    if(!r) return row(esc(T(labelKey)), esc(emptyText || ""), "none");
+    return row(esc(T(labelKey)), r.display ? val(r) : esc(`${r.value} ${unit}`), r.warn ? "warn" : "ok");
+  };
+  let saltHtml = sRow("saltDose","saltDoseLabel","g/L", T("aiUseEverzol"));
+  saltHtml += S.mode ? row(esc(T("alkaliModeLabel")), esc(modeName[S.mode]), S.modeWarn ? "warn" : "ok")
+                     : row(esc(T("alkaliModeLabel")), esc(T("aiKeepCurrent")), "none");
+  if(S.mode === "alone") saltHtml += sRow("soda","sodaAloneLabel","g/L", T("aiUseEverzol"));
+  if(S.mode === "combined") saltHtml += sRow("soda","sodaCombinedLabel","g/L", T("aiUseEverzol")) + sRow("liquid","aiLiquidAlkali","ml/L", T("aiUseEverzol"));
+  if(S.mode === "tsp") saltHtml += sRow("tsp","tspLabel","g/L", T("aiUseEverzol"));
+  (S.unused || []).forEach(([labelKey, v])=>{ saltHtml += row(esc(T(labelKey)), esc(v), "none", T("aiNotApplicable")); });
+  saltHtml += sRow("fixTime","fixTimeLabel", state.lang === "en" ? "min" : "分", T("aiUseEverzol"));
+
+  // 染程：每步分上下兩行（上：步驟＋狀態；下：溫度・時間），手機窄螢幕備註再長也不擠
+  let procHtml = "";
+  const minU = T("aiMin");
+  const statusHtml = (st)=> `<span class="ai-status">${esc(st === "ok" ? "✓" : (st === "warn" ? T("aiStatusCheck") : T("aiStatusNone")))}</span>`;
+  AI_STAGE_KEYS.forEach(key=>{
+    const st = P.process.stages[key];
+    procHtml += sub(T(AI_STAGE_IDS[key].title));
+    if(!st){ procHtml += `<div class="ai-empty">${esc(T("aiStageKeep"))}</div>`; return; }
+    if(st.startTemp !== ""){
+      procHtml += row(esc(T("stageStartTempLabel")), esc(`${st.startTemp}°C`), st.startWarn ? "warn" : "ok");
+    } else {
+      // 照片沒寫起始溫度：讓使用者直接在這裡填（用 change，不用 input，手機打字時不會因為重畫跳掉鍵盤）
+      const input = `<span class="ai-start-wrap"><input type="number" class="ai-start-input" inputmode="decimal" min="0" step="1" value="${esc(st.startUser)}" placeholder="${esc(st.screenStart || "")}" onchange="setAiStartTemp('${key}', this.value)"><span>°C</span></span>`;
+      const hint = st.startUser !== "" ? "" : `<span class="ai-conv ai-start-hint">${esc(T("aiStartFillHint"))}</span>`;
+      procHtml += row(esc(T("stageStartTempLabel")), input + hint, st.startUser !== "" ? "warn" : "none");
+    }
+    if(!st.steps.length) procHtml += `<div class="ai-empty">${esc(T("aiStageKeep"))}</div>`;
+    st.steps.forEach((s, n)=>{
+      const target = s.targetTemp !== "" ? Number(s.targetTemp) : null;
+      const dirKey = (target !== null && s.fromTemp !== null && s.fromTemp !== undefined)
+        ? (target > s.fromTemp ? "aiRampUp" : (target < s.fromTemp ? "aiRampDown" : "aiRampAny")) : "aiRampAny";
+      const parts = [];
+      if(s.rampMin === "" ) parts.push(`${T(dirKey)} ? ${minU}`);
+      else if(Number(s.rampMin) > 0) parts.push(`${T(dirKey)} ${s.rampMin} ${minU}`);
+      if(s.holdMin !== "") parts.push(`${T("aiHold")} ${s.holdMin} ${minU}`);
+      const en = state.lang === "en";
+      let timeTxt = parts.length ? parts.join(en ? " + " : "＋") : `${T("aiHold")} 0 ${minU}`;
+      if(s.rampMin === "" && s.holdMin === "") timeTxt = T("aiTimeMissing");
+      const tempTxt = target !== null ? `${aiTrim(target,1)}°C` : T("aiTempMissing");
+      let notes = "";
+      if(s.rateConv) notes += aiParen(s.rateConv);
+      else if(s.rateWait) notes += aiParen(T("aiRateConv").replace("{r}", s.rateWait) + (en ? ": " : "：") + T("aiNeedStart"));
+      if(s.tempInferred) notes += aiParen(T("aiTempInferred"));
+      const warn = s.warn || s.rateConv || s.missRamp || s.missTemp || s.tempInferred;
+      const stc = warn ? "warn" : "ok";
+      procHtml += `<div class="ai-st ${stc}">
+        <div class="ai-st-top"><span class="ai-st-n">${n+1}</span><span class="ai-st-note">${esc(s.note || "—")}${s.drain ? `<span class="ai-drain-tag">${esc(T("drainLabel"))}</span>` : ""}</span>${statusHtml(stc)}</div>
+        <div class="ai-st-bot"><b>${esc(tempTxt)}</b>${en ? " · " : "・"}${esc(timeTxt)}${notes ? ` <span class="ai-conv">${esc(notes)}</span>` : ""}</div>
+      </div>`;
+    });
+  });
+
+  box.innerHTML =
+      section("order", T("aiSecOrder"), P.order.has, orderHtml)
+    + section("recipe", T("aiSecRecipe"), P.recipe.has, recipeHtml)
+    + section("salt", T("aiSecSalt"), P.salt.has, saltHtml)
+    + section("process", T("aiSecProcess"), P.process.has, procHtml);
+
+  const any = ["order","recipe","salt","process"].some(k=> P[k].has && aiUse[k]);
+  if(applyBtn) applyBtn.disabled = !any;
+}
+
+// 帶入：以目前畫面資料為底，只覆蓋有讀到、開關打開的區塊，再交給既有的 applyRecipeData() 重建畫面
+function applyAiImport(){
+  if(!aiImportParsed) return;
+  const P = aiImportParsed;
+  const data = collectRecipeData();
+  const on = (k)=> P[k].has && aiUse[k];
+
+  if(on("order")){
+    const O = P.order.rows;
+    ["customerName","colorOrder","fabricDesc","fabricWeight","liquorRatio"].forEach(k=>{ if(O[k]) data[k] = O[k].value; });
+    if(O.fabricTreatment) data.fabricTreatment = O.fabricTreatment.value;
+  }
+  const dyesImported = on("recipe") && P.recipe.dyes.length > 0;
+  if(on("recipe")){
+    if(P.recipe.dyes.length) data.dyeRows = P.recipe.dyes.map(r=>({ name:r.name, value:r.value }));
+    if(P.recipe.aux.length) data.auxRows = P.recipe.aux.map(r=>({ name:r.name, mode:r.mode, value:r.value }));
+  }
+  // 照片上寫的鹽鹼值（鹽鹼區塊打開才用）
+  const saltPatch = {};
+  if(on("salt")){
+    const S = P.salt;
+    if(S.mode) data.alkaliMode = S.mode;
+    if(S.rows.saltDose) saltPatch.saltDose = S.rows.saltDose.value;
+    if(S.rows.fixTime) saltPatch.fixTime = S.rows.fixTime.value;
+    if(S.rows.soda) saltPatch[S.mode === "combined" ? "sodaCombinedDose" : "sodaAloneDose"] = S.rows.soda.value;
+    if(S.rows.liquid) saltPatch.liquidAlkaliDose = S.rows.liquid.value;
+    if(S.rows.tsp) saltPatch.tspDose = S.rows.tsp.value;
+    Object.assign(data, saltPatch);
+  }
+  if(on("process")){
+    data.processStages = data.processStages || {};
+    AI_STAGE_KEYS.forEach(key=>{
+      const st = P.process.stages[key];
+      if(!st) return;
+      const ids = AI_STAGE_IDS[key];
+      if(st.startTemp !== "") data.processStages[ids.start] = st.startTemp;
+      else if(st.startUser !== "") data.processStages[ids.start] = st.startUser;
+      if(st.steps.length){
+        data.processStages[ids.rows] = st.steps.map(s=>({
+          note:s.note, targetTemp:s.targetTemp, rampMin:s.rampMin, holdMin:s.holdMin, drain:s.drain
+        }));
+      }
+    });
+  }
+
+  applyRecipeData(data); // 內部用 recalcAll(true)，不會用 Everzol 表蓋掉鹽鹼值
+
+  // 染料或布種換了，而且鹽鹼區塊沒有被使用者關掉：先照 Everzol 用量表重新帶出建議值，
+  // 再把照片上有寫的鹽鹼值蓋回去（照片有寫就用照片的，沒寫的才用建議值）
+  const treatChanged = on("order") && !!P.order.rows.fabricTreatment;
+  const saltSwitchedOff = P.salt.has && !aiUse.salt;
+  if((dyesImported || treatChanged) && !saltSwitchedOff){
+    recalcAll(false);
+    Object.keys(saltPatch).forEach(id=>{ document.getElementById(id).value = saltPatch[id]; });
+    recalcAll(true);
+  }
+  recomputeSpeedFromRatio();
+  recomputeSpeed();
+  renderProcessCurve();
+  if(document.getElementById("panel-print").classList.contains("active")) renderPrintCard();
+  autoSaveState();
+
+  closeAiImport();
+  document.getElementById("aiPasteBox").value = "";
+  aiImportParsed = null;
+  aiStartOverride = {};
+  renderAiPreview();
+  alert(T("aiDone"));
 }
 
 /* ============ 初始化 ============ */
