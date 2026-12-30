@@ -197,6 +197,7 @@ document.querySelectorAll(".tab-btn").forEach(btn=>{
     document.getElementById("jumpNav").classList.toggle("hidden-el", btn.dataset.tab !== "recipe");
     if(btn.dataset.tab === "print") renderPrintCard();
     if(btn.dataset.tab === "process") renderProcessCurve();
+    if(btn.dataset.tab === "speed") recomputeSpeed(); // 接觸次數用到染程「染色」段的時間，切過來時更新
   });
 });
 
@@ -246,7 +247,7 @@ bindSeg("saltTypeSeg", val=>{
   if(document.getElementById("sgTableWrap").style.display !== "none") renderSgTable();
   updateBathReference();
 });
-bindSeg("weightGradeSeg", val=>{ state.weightGrade = val; recomputeSpeed(); });
+bindSeg("weightGradeSeg", val=>{ state.weightGrade = val; state.weightGradeManual = true; recomputeSpeed(); }); // 手動按過就不再依克重自動判定
 document.getElementById("machineTypeSel").addEventListener("change", (e)=>{
   state.machineType = e.target.value;
   recomputeSpeed();
@@ -671,7 +672,7 @@ function currentRatioGrade(){
   return "mid";
 }
 function recomputeSpeedFromRatio(){
-  if(state.ratioGradeManual) return; // 使用者已手動覆寫，不再自動跟隨
+  if(state.ratioGradeManual){ recomputeSpeed(); return; } // 浴比等級已手動覆寫不再跟隨，但投染量等其他欄位仍要更新
   const grade = currentRatioGrade();
   state.ratioGrade = grade;
   const seg = document.getElementById("ratioGradeSeg");
@@ -679,11 +680,23 @@ function recomputeSpeedFromRatio(){
   recomputeSpeed();
 }
 
-["actualSpeed","loopLength","loopSeconds","reelDiameter"].forEach(id=>{
+["actualSpeed","loopSeconds","reelDiameter","cycleTubes","cycleGsm","cycleWidth","cycleTargetMin","cycleTargetMax"].forEach(id=>{
   document.getElementById(id).addEventListener("input", recomputeSpeed);
 });
+// 投染量預設跟配方卡布重走、布圈長度預設帶 ② 的計算值；使用者手動改過就記住，不再被覆蓋（清空就恢復自動）
+document.getElementById("cycleBatch").addEventListener("input", (e)=>{ state.cycleBatchManual = e.target.value !== ""; recomputeSpeed(); });
+document.getElementById("loopLength").addEventListener("input", (e)=>{ state.loopLengthManual = e.target.value !== ""; recomputeSpeed(); });
+
+function speedNum(id){ const v = Number(document.getElementById(id).value); return isFinite(v) && v > 0 ? v : 0; }
 
 function recomputeSpeed(){
+  // 填了克重、而且布重分級沒被手動按過：依克重自動選分級（<150 輕薄、150–300 中厚、>300 厚重）
+  const gsmForGrade = speedNum("cycleGsm");
+  if(gsmForGrade > 0 && !state.weightGradeManual){
+    const g = gsmForGrade < WEIGHT_GRADE_GSM.light ? "light" : (gsmForGrade > WEIGHT_GRADE_GSM.heavy ? "heavy" : "mid");
+    state.weightGrade = g;
+    document.querySelectorAll("#weightGradeSeg button").forEach(b=>b.classList.toggle("on", b.dataset.val === g));
+  }
   const machine = MACHINE_TABLE[state.machineType];
   document.getElementById("machineInfoNote").textContent = LL(machine.info);
 
@@ -691,23 +704,31 @@ function recomputeSpeed(){
   const [baseMin, baseMax] = machine.base;
   const rangeMin = Math.round(baseMin * factor.min);
   const rangeMax = Math.round(rangeMin + factor.max * (baseMax - baseMin));
-  document.getElementById("speedRangeOut").innerHTML = `${rangeMin} - ${rangeMax}<small>m/min</small>`;
+  document.getElementById("speedRangeOut").innerHTML = `${rangeMin}–${rangeMax}<small>m/min</small>`;
 
   // --- 噴嘴壓力（僅液流噴嘴機型適用）---
   const pressureBox = document.getElementById("pressureBox");
   const pressureOut = document.getElementById("pressureRangeOut");
-  if(PRESSURE_MACHINE_FACTOR[state.machineType]){
-    const [pMin, pMax] = PRESSURE_BY_WEIGHT[state.weightGrade];
-    const mult = PRESSURE_MACHINE_FACTOR[state.machineType];
-    const pLow = (pMin * mult).toFixed(2);
-    const pHigh = (pMax * mult).toFixed(2);
+  if(PRESSURE_FIXED[state.machineType] || PRESSURE_MACHINE_FACTOR[state.machineType]){
+    let pLow, pHigh;
+    if(PRESSURE_FIXED[state.machineType]){
+      // Soft-flow 原廠資料只給「最高約 0.15–0.18 bar」，不依布重換算
+      [pLow, pHigh] = PRESSURE_FIXED[state.machineType].map(v=>v.toFixed(2));
+    } else {
+      const [pMin, pMax] = PRESSURE_BY_WEIGHT[state.weightGrade];
+      const mult = PRESSURE_MACHINE_FACTOR[state.machineType];
+      pLow = (pMin * mult).toFixed(2);
+      pHigh = (pMax * mult).toFixed(2);
+    }
     pressureBox.querySelector(".k").textContent = T("pressureRangeLabel");
     pressureOut.className = "v";
-    pressureOut.innerHTML = `${pLow} - ${pHigh}<small>bar</small>`;
+    pressureOut.innerHTML = `${pLow}–${pHigh}<small>bar</small>`;
+    pressureBox.classList.remove("wide");
   } else {
     pressureBox.querySelector(".k").textContent = T("pressureNoValueLabel");
     pressureOut.className = "v small-text";
     pressureOut.textContent = LL(NO_NOZZLE_INFO[state.machineType]) || "–";
+    pressureBox.classList.add("wide"); // 沒有 bar 值時放的是說明文字，改佔整列，手機才不會擠成細長一條
   }
 
   // --- 絞盤／滾筒轉速（選填直徑才顯示）---
@@ -719,49 +740,133 @@ function recomputeSpeed(){
     const circumference = Math.PI * diameterM; // 每轉一圈的布長 (m)
     const rpmLow = rangeMin / circumference;
     const rpmHigh = rangeMax / circumference;
-    document.getElementById("rpmRangeOut").innerHTML = `${fmt(rpmLow,1)} - ${fmt(rpmHigh,1)}<small>rpm</small>`;
+    document.getElementById("rpmRangeOut").innerHTML = `${fmt(rpmLow,1)}–${fmt(rpmHigh,1)}<small>rpm</small>`;
   } else {
     rpmBox.style.display = "none";
   }
 
-  let actual = null;
-  if(state.measureMode === "direct"){
-    actual = Number(document.getElementById("actualSpeed").value);
-    if(isNaN(actual) || document.getElementById("actualSpeed").value==="") actual = null;
-  } else {
-    const len = Number(document.getElementById("loopLength").value);
-    const sec = Number(document.getElementById("loopSeconds").value);
-    if(len && sec){
-      actual = len / sec * 60;
-      document.getElementById("actualSpeed").value = actual.toFixed(1);
+  // ===== ② 布圈循環時間 =====
+  const en = state.lang === "en";
+  const batchEl = document.getElementById("cycleBatch");
+  const recipeWeight = Number(document.getElementById("fabricWeight").value) || 0;
+  if(!state.cycleBatchManual) batchEl.value = recipeWeight > 0 ? String(recipeWeight) : "";
+  const batchHint = document.getElementById("cycleBatchHint");
+  batchHint.textContent = state.cycleBatchManual
+    ? (en ? `Batch weight edited by hand (recipe card: ${recipeWeight || "–"} kg). Clear it to follow the recipe card again.` : `投染量已手動修改（配方卡布重 ${recipeWeight || "–"} kg），清空就恢復跟著配方卡。`)
+    : (en ? "Batch weight follows the recipe card fabric weight." : "投染量跟著配方卡的布重。");
+  const batch = speedNum("cycleBatch");
+  const tubes = Math.max(1, Math.round(speedNum("cycleTubes") || 1));
+  const gsm = speedNum("cycleGsm"), width = speedNum("cycleWidth");
+  const gPerM = gsm * width; // 每米布重 g/m = 克重 g/m² × 幅寬 m
+  let tMin = speedNum("cycleTargetMin"), tMax = speedNum("cycleTargetMax");
+  if(tMin && tMax && tMin > tMax){ const x = tMin; tMin = tMax; tMax = x; }
+  if(!tMin) tMin = tMax; if(!tMax) tMax = tMin;
+  const ropeLen = (batch > 0 && gPerM > 0) ? batch * 1000 / tubes / gPerM : null; // m
+  const minU = T("unitMin");
+  document.getElementById("ropeLengthOut").innerHTML = ropeLen !== null ? `${fmt(ropeLen,0)}<small>m</small>` : "–<small>m</small>";
+  document.getElementById("ropeLengthDetail").textContent = ropeLen !== null
+    ? `${fmtTrim(batch,1)} kg ÷ ${tubes} ${en ? "tube(s)" : "管"} ÷ ${fmtTrim(gPerM,0)} g/m`
+    : "";
+  const cycleNote = document.getElementById("cycleNote");
+  let cycleMinSpeed = null, cycleMaxSpeed = null;
+  if(ropeLen !== null && tMin > 0){
+    cycleMinSpeed = ropeLen / tMax; cycleMaxSpeed = ropeLen / tMin;
+    document.getElementById("cycleSpeedOut").innerHTML = `${fmt(cycleMinSpeed,0)}–${fmt(cycleMaxSpeed,0)}<small>m/min</small>`;
+    document.getElementById("cycleSpeedDetail").textContent = en
+      ? `rope length ÷ ${fmtTrim(tMin,1)}–${fmtTrim(tMax,1)} min`
+      : `布圈長度 ÷ ${fmtTrim(tMin,1)}–${fmtTrim(tMax,1)} 分`;
+    const lo = Math.max(cycleMinSpeed, rangeMin), hi = Math.min(cycleMaxSpeed, rangeMax);
+    if(cycleMaxSpeed < rangeMin){
+      cycleNote.className = "note warn";
+      cycleNote.textContent = en
+        ? `The suggested speed is below the usual range for this machine (${rangeMin}–${rangeMax} m/min): the rope is short, so at a normal speed the cycle will be shorter than the target. Accept a shorter cycle, or load more fabric per tube.`
+        : `建議布速低於這類機台一般的布速（${rangeMin}–${rangeMax} m/min）：布圈偏短，照一般布速跑，循環時間會短於目標。可以接受較短的循環時間，或增加每管裝布量。`;
+    } else if(cycleMinSpeed > rangeMax){
+      cycleNote.className = "note warn";
+      cycleNote.textContent = en
+        ? `The suggested speed is above the usual range for this machine (${rangeMin}–${rangeMax} m/min): the rope is long, so at a normal speed the cycle will run longer than the target. Consider loading less per tube, using more tubes, or a longer target cycle.`
+        : `建議布速高於這類機台一般的布速（${rangeMin}–${rangeMax} m/min）：布圈偏長，照一般布速跑，循環時間會超過目標。可以減少每管裝布量、增加管數，或放寬目標循環時間。`;
     } else {
-      actual = null;
+      cycleNote.className = "note good";
+      cycleNote.textContent = en
+        ? `Overlaps the machine range in ① (${rangeMin}–${rangeMax} m/min). Suggested setting: ${fmt(lo,0)}–${fmt(hi,0)} m/min.`
+        : `跟 ① 的機型範圍（${rangeMin}–${rangeMax} m/min）有重疊，建議取 ${fmt(lo,0)}–${fmt(hi,0)} m/min。`;
     }
+  } else {
+    document.getElementById("cycleSpeedOut").innerHTML = "–<small>m/min</small>";
+    document.getElementById("cycleSpeedDetail").textContent = "";
+    cycleNote.className = "note";
+    cycleNote.textContent = en
+      ? "Fill in batch weight, tubes, fabric weight (g/m²) and width to get the rope length and suggested speed."
+      : "填投染量、管數、克重、幅寬，就會算出每管布圈長度和建議布速。";
   }
 
-  const note = document.getElementById("speedNote");
-  const ctx = `${LL(MACHINE_LABEL[state.machineType])} × ${LL(WEIGHT_GRADE_LABEL[state.weightGrade])} × ${LL(RATIO_GRADE_LABEL[state.ratioGrade])}`;
-  if(actual === null){
-    note.className = "note";
-    note.textContent = state.lang === "en"
-      ? `${ctx}: suggested speed range ${rangeMin}–${rangeMax} m/min (reference only, calibrate on-site).`
-      : `${ctx}：建議布速區間 ${rangeMin}–${rangeMax} m/min（參考值，請依現場實際機台校正）。`;
-  } else if(actual < rangeMin){
-    note.className = "note warn";
-    note.textContent = state.lang === "en"
-      ? `Measured ${fmt(actual,1)} m/min — below the suggested range. Longer dwell time at high temperature raises the risk of pile-up creasing and uneven dyeing.`
-      : `實測 ${fmt(actual,1)} m/min，低於建議區間下限，高溫段停留時間拉長，注意堆疊摺痕與不均染風險。`;
-  } else if(actual > rangeMax){
-    note.className = "note warn";
-    note.textContent = state.lang === "en"
-      ? `Measured ${fmt(actual,1)} m/min — above the suggested range. Rope tension increases; watch for rope marks and edge curling, and confirm nozzle pressure/flow is synced with reel speed.`
-      : `實測 ${fmt(actual,1)} m/min，超過建議區間上限，繩狀張力增加，注意扭轉條紋(rope mark)、布邊捲曲，並確認噴嘴壓力／流量是否與絞盤轉速同步。`;
+  // ===== ③ 實測比對 =====
+  const loopEl = document.getElementById("loopLength");
+  if(!state.loopLengthManual) loopEl.value = ropeLen !== null ? ropeLen.toFixed(0) : "";
+  document.getElementById("loopLengthHint").textContent = (!state.loopLengthManual && ropeLen !== null)
+    ? (en ? "Rope length filled in from ② — you can change it." : "已帶入 ② 的布圈長度，可以修改。") : "";
+  const loopLen = speedNum("loopLength") || ropeLen || 0;
+  let actual = null, cycleActual = null; // m/min、分
+  if(state.measureMode === "direct"){
+    actual = speedNum("actualSpeed") || null;
+    if(actual && loopLen) cycleActual = loopLen / actual;
   } else {
-    note.className = "note good";
-    note.textContent = state.lang === "en"
-      ? `Measured ${fmt(actual,1)} m/min — within the suggested range.`
-      : `實測 ${fmt(actual,1)} m/min，落在建議區間內。`;
+    const sec = speedNum("loopSeconds");
+    if(sec) cycleActual = sec / 60;
+    if(loopLen && sec){
+      actual = loopLen / sec * 60;
+      document.getElementById("actualSpeed").value = actual.toFixed(1);
+    }
   }
+  document.getElementById("actualSpeedOut").innerHTML = actual !== null ? `${fmt(actual,0)}<small>m/min</small>` : "–<small>m/min</small>";
+  document.getElementById("actualCycleOut").innerHTML = cycleActual !== null ? `${fmtTrim(cycleActual,1)}<small>${minU}</small>` : "–";
+  // 染色期間噴嘴接觸次數 = 染程「染色」段總時間 ÷ 循環時間（染色段沒填用預設 60 分）
+  const dyeTimeline = computeStageTimeline("dyeStartTemp", "dyeSegRows");
+  const dyeMin = dyeTimeline && dyeTimeline.totalTime > 0 ? dyeTimeline.totalTime : CONTACT_DEFAULT_DYE_MIN;
+  document.getElementById("contactOut").textContent = cycleActual
+    ? (en ? `≈ ${Math.round(dyeMin / cycleActual)} nozzle passes in ${fmtTrim(dyeMin,0)} min of dyeing${dyeTimeline ? "" : " (default)"}`
+          : `染色 ${fmtTrim(dyeMin,0)} 分${dyeTimeline ? "" : "（預設）"} ≈ 接觸噴嘴 ${Math.round(dyeMin / cycleActual)} 次`)
+    : "";
+
+  const note = document.getElementById("speedNote");
+  const parts = []; let warn = false;
+  if(actual === null && cycleActual === null){
+    note.className = "note";
+    note.textContent = en
+      ? `${LL(MACHINE_LABEL[state.machineType])} × ${LL(WEIGHT_GRADE_LABEL[state.weightGrade])} × ${LL(RATIO_GRADE_LABEL[state.ratioGrade])}: enter a measured speed, or loop length + stopwatch time, to compare.`
+      : `${LL(MACHINE_LABEL[state.machineType])} × ${LL(WEIGHT_GRADE_LABEL[state.weightGrade])} × ${LL(RATIO_GRADE_LABEL[state.ratioGrade])}：輸入實測布速，或布圈長度＋碼表時間，就會跟建議值比對。`;
+    return;
+  }
+  if(actual !== null){
+    if(actual < rangeMin){
+      warn = true;
+      parts.push(en ? `Measured ${fmt(actual,0)} m/min is below the machine range — longer dwell at high temperature raises the risk of pile-up creasing and uneven dyeing.`
+                    : `實測 ${fmt(actual,0)} m/min，低於機型範圍下限，高溫段停留時間拉長，注意堆疊摺痕與不均染。`);
+    } else if(actual > rangeMax){
+      warn = true;
+      parts.push(en ? `Measured ${fmt(actual,0)} m/min is above the machine range — more rope tension; watch for rope marks and edge curling, and check nozzle pressure/flow is synced with reel speed.`
+                    : `實測 ${fmt(actual,0)} m/min，超過機型範圍上限，繩狀張力增加，注意扭轉條紋(rope mark)、布邊捲曲，並確認噴嘴壓力／流量跟提布輪轉速同步。`);
+    } else {
+      parts.push(en ? `Measured ${fmt(actual,0)} m/min is within the machine range.` : `實測 ${fmt(actual,0)} m/min，在機型範圍內。`);
+    }
+  }
+  if(cycleActual !== null && tMin > 0){
+    const c = fmtTrim(cycleActual,1), tr = `${fmtTrim(tMin,1)}–${fmtTrim(tMax,1)}`;
+    if(cycleActual < tMin){
+      warn = true;
+      parts.push(en ? `Cycle ${c} min is shorter than the ${tr} min target: short rope or high speed means more mechanical action — watch for pilling and abrasion.`
+                    : `循環時間 ${c} 分，短於目標 ${tr} 分：布圈短或布速快，機械作用大，注意起毛、擦傷。`);
+    } else if(cycleActual > tMax){
+      warn = true;
+      parts.push(en ? `Cycle ${c} min is longer than the ${tr} min target: fewer passes through the nozzle, higher risk of uneven dyeing — raise the speed or load less per tube.`
+                    : `循環時間 ${c} 分，長於目標 ${tr} 分：接觸噴嘴的次數少，容易不勻染，可以提高布速或減少每管裝布量。`);
+    } else {
+      parts.push(en ? `Cycle ${c} min is within the ${tr} min target.` : `循環時間 ${c} 分，在目標 ${tr} 分內。`);
+    }
+  }
+  note.className = warn ? "note warn" : "note good";
+  note.textContent = parts.join(en ? " " : "");
 }
 
 /* ============ Tab5: 染程設定 ============ */
@@ -1569,6 +1674,18 @@ function collectRecipeData(){
     ratioGrade: state.ratioGrade,
     ratioGradeManual: !!state.ratioGradeManual,
     reelDiameter: document.getElementById("reelDiameter").value,
+    weightGradeManual: !!state.weightGradeManual,
+    speedCycle: {
+      batch: document.getElementById("cycleBatch").value, batchManual: !!state.cycleBatchManual,
+      tubes: document.getElementById("cycleTubes").value, gsm: document.getElementById("cycleGsm").value,
+      width: document.getElementById("cycleWidth").value,
+      targetMin: document.getElementById("cycleTargetMin").value, targetMax: document.getElementById("cycleTargetMax").value
+    },
+    speedMeasure: {
+      mode: state.measureMode, actualSpeed: document.getElementById("actualSpeed").value,
+      loopLength: document.getElementById("loopLength").value, loopLengthManual: !!state.loopLengthManual,
+      loopSeconds: document.getElementById("loopSeconds").value
+    },
     saltType: state.saltType,
     temp: state.temp,
     targetWaterInput: document.getElementById("targetWaterInput").value,
@@ -1672,6 +1789,25 @@ function applyRecipeData(data){
   state.ratioGradeManual = !!data.ratioGradeManual;
   document.querySelectorAll("#ratioGradeSeg button").forEach(b=>b.classList.toggle("on", b.dataset.val === state.ratioGrade));
   document.getElementById("reelDiameter").value = data.reelDiameter || "";
+  // 布速頁 ②③（2026-12-30 新增；舊存檔沒有這些欄位，用預設值）
+  state.weightGradeManual = !!data.weightGradeManual;
+  const sc = data.speedCycle || {};
+  state.cycleBatchManual = !!sc.batchManual;
+  document.getElementById("cycleBatch").value = sc.batchManual ? (sc.batch || "") : "";
+  document.getElementById("cycleTubes").value = sc.tubes || "1";
+  document.getElementById("cycleGsm").value = sc.gsm || "";
+  document.getElementById("cycleWidth").value = sc.width || "";
+  document.getElementById("cycleTargetMin").value = sc.targetMin || String(CYCLE_TARGET_DEFAULT.min);
+  document.getElementById("cycleTargetMax").value = sc.targetMax || String(CYCLE_TARGET_DEFAULT.max);
+  const sm = data.speedMeasure || {};
+  state.measureMode = sm.mode === "calc" ? "calc" : "direct";
+  document.querySelectorAll("#measureModeSeg button").forEach(b=>b.classList.toggle("on", b.dataset.val === state.measureMode));
+  document.getElementById("directSpeedField").style.display = state.measureMode === "direct" ? "block" : "none";
+  document.getElementById("calcSpeedFields").style.display = state.measureMode === "calc" ? "block" : "none";
+  document.getElementById("actualSpeed").value = sm.actualSpeed || "";
+  state.loopLengthManual = !!sm.loopLengthManual;
+  document.getElementById("loopLength").value = sm.loopLengthManual ? (sm.loopLength || "") : "";
+  document.getElementById("loopSeconds").value = sm.loopSeconds || "";
 
   // 先復原鹽種，再用 renderTempSeg() 依鹽種重建溫度選項，最後才套用存檔的溫度，
   // 不然舊配方存的溫度可能不在新鹽種的可選清單裡（例如粗鹽沒有80°C）

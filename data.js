@@ -52,10 +52,14 @@ const EVERZOL_TABLE = [
   {label:"6.0%以上",   labelEn:"≥6.0%",     max:Infinity, unmerc:80, merc:70, sodaAlone:20, combinedSoda:5, combinedLiquid:2.0, tsp:10, fixTime:90}
 ];
 
-// 布速參考區間 (m/min) — 依機型基礎範圍（來自公開機台規格），再依布重/浴比等級調整
-// 基礎範圍參考：繩染/絞盤（舊式無噴嘴，靠絞盤拉動，約30-80）、溢流機（噴嘴+絞盤，約60-300）、
-// 軟流機（低壓大流量噴嘴，低張力，約100-300，高階機種可達更高）、噴射機（中高壓噴嘴，約200-500）、
-// 氣流機（氣流+絞盤，浴比最低、可達最高速，約250-600）
+// 布速參考區間 (m/min) — 依機型基礎範圍（公開機台規格與技術文章），再依布重/浴比等級調整。
+// 公司沒有標準值，以下為 2026-12-30 依網路資料整理的建議（頁面上標示為參考值）：
+//   絞盤機 Winch：最高約 40 m/min（textilelearner、fibre2fashion）
+//   溢流機 Overflow：一般 350 m/min 以下（350 以上多歸類為 Jet，Wuxi Huize）
+//   Soft-flow：100–300 m/min（原廠：Thies 低張力機種可低到 90 m/min；Sclavos Twin Soft Flow 最高 280；Fong's ECO-38 最高 350）
+//   Jet：200–500 m/min（原廠：Thies i-Master 40–400；Fong's TEC-38 最高 400、ECO-88D 最高 600）
+//   Airflow：250–1000 m/min（文獻數字；Then／Fong's 原廠型錄沒有寫布速）
+// 機型名稱中文不確定的直接用英文（Soft-flow、Jet、Airflow）。
 const MACHINE_TABLE = {
   winch:    { base:[15,40],
     info:{ zh:"無噴嘴輔助，單純靠絞盤（reel）轉動拉動布圈，速度較慢（實務上限約40 m/min）、張力較大，速度只受絞盤轉速控制。",
@@ -64,14 +68,14 @@ const MACHINE_TABLE = {
     info:{ zh:"噴嘴＋絞盤共同驅動。噴嘴壓力需與絞盤轉速同步，否則布圈會鬆脫堆積在缸底，是常見摺痕成因。",
            en:"Driven jointly by nozzle and reel. Nozzle pressure must stay synced with reel speed, or the rope goes slack and piles up — a common cause of creasing." } },
   softflow: { base:[100,300],
-    info:{ zh:"低壓大流量噴嘴，張力最小，適合薄布／針織／彈性布，噴嘴壓力通常在1.5bar以下。",
-           en:"Low-pressure, high-flow nozzle with minimal tension — suited to light, knit, or elastane fabrics. Nozzle pressure is usually under 1.5 bar." } },
+    info:{ zh:"低張力的溢流機：低壓、大流量噴嘴配合提布輪帶布，布受的張力和摩擦小，適合針織、彈性布、薄布、易起毛的布。噴嘴壓力很低（原廠例：最高約 0.15–0.18 bar）。",
+           en:"Low-tension overflow: a low-pressure, high-flow nozzle plus the lifter reel moves the rope gently, with little tension or abrasion — suited to knits, elastane, light or pill-prone fabrics. Nozzle pressure is very low (manufacturer examples: max about 0.15–0.18 bar)." } },
   jet:      { base:[200,500],
-    info:{ zh:"中高壓噴嘴（操作壓力約3–4 bar），靠水流推動布圈循環，速度快但張力較大，噴嘴壓力需依布重調整（越重需越高壓力）。",
-           en:"Medium-to-high pressure nozzle (~3–4 bar). Fast circulation but higher tension; nozzle pressure should scale up with fabric weight." } },
-  airflow:  { base:[250,600],
-    info:{ zh:"以氣流（或氣液混合）取代大部分水流帶動布圈，噴嘴壓力極低、浴比最低（約1:2–1:5），可達最高速度，對彈性纖維較友善，但氣流量與絞盤轉速須精準同步。",
-           en:"Air (or air-liquid mix) replaces most of the water flow. Very low nozzle pressure, lowest liquor ratio (~1:2–1:5), highest achievable speed, gentler on elastane — but airflow rate must be precisely synced with reel speed." } }
+    info:{ zh:"噴嘴推力較強，靠液流把布圈推過導布管，布速快但張力較大。噴嘴壓力依布重調整（越重越高），高速運轉時需要較高壓力。注意規格上常見的 3–3.5 bar 多半是缸體工作壓力，不是噴嘴壓力。",
+           en:"A stronger nozzle drives the rope through the transport tube — fast, but with more tension. Set nozzle pressure by fabric weight (heavier = higher); high speeds need more pressure. Note: the 3–3.5 bar often listed in specs is usually the vessel working pressure, not the nozzle pressure." } },
+  airflow:  { base:[250,1000],
+    info:{ zh:"以氣流（或氣液混合）取代大部分水流帶動布圈，噴嘴壓力極低、浴比最低（約1:2–1:5），布速最快（約 250–1000 m/min），對彈性纖維較友善，但氣流量與絞盤轉速須精準同步。",
+           en:"Air (or air-liquid mix) replaces most of the water flow. Very low nozzle pressure, lowest liquor ratio (~1:2–1:5), highest speed (about 250–1000 m/min), gentler on elastane — but airflow rate must be precisely synced with reel speed." } }
 };
 // 布重/浴比等級對機台基礎範圍的利用係數：{min: 基礎下限的縮放比例, max: 下限之上再加多少比例的(上限-下限)}
 const SPEED_FACTOR = {
@@ -81,24 +85,35 @@ const SPEED_FACTOR = {
 };
 
 // 噴嘴壓力參考 (bar) — 依布重分級為主要依據（來源：業者操作建議，輕布0.3-0.5 bar／重布1.2-1.5 bar，中厚為內插值），
-// 再依機型套用等級係數（軟流機屬低壓設計、噴射機屬中高壓設計、溢流機為基準）。
+// 再依機型套用等級係數：溢流機為基準。
+// Jet 原本 ×2.5（依「操作壓力 3–4 bar」推算），但那多半是缸體工作壓力不是噴嘴壓力，2026-12-30 改為與溢流機相同 ×1.0
+//   （原廠對照：Thies i-Master 噴嘴壓力平均約 0.5–1.0 bar）。
+// Soft-flow 不依布重換算，固定 0.1–0.2 bar（原廠：Sclavos Twin Soft Flow 最高 0.18 bar、Sun Textile 最高 0.15 bar）。
 // 絞盤機無噴嘴、氣流機為氣壓驅動，兩者皆不適用此 bar 值，改顯示文字說明。
 const PRESSURE_BY_WEIGHT = {
   light: [0.3, 0.5],
   mid:   [0.6, 1.0],
   heavy: [1.2, 1.5]
 };
-const PRESSURE_MACHINE_FACTOR = { overflow: 1.0, softflow: 0.5, jet: 2.5 };
+const PRESSURE_MACHINE_FACTOR = { overflow: 1.0, jet: 1.0 };
+const PRESSURE_FIXED = { softflow: [0.1, 0.2] }; // 固定範圍、不依布重的機型
+
+// 布圈循環時間（布圈跑一圈的時間 = 每管布圈長度 ÷ 布速）：業界判斷布速是否合適的主要依據。
+// 參考資料從「典型約 1 分鐘」到「棉活性染色例 4 分鐘」都有；預設 2–3 分（棉針織活性染色較穩健），頁面上可改。
+const CYCLE_TARGET_DEFAULT = { min:2, max:3 };
+const CONTACT_DEFAULT_DYE_MIN = 60; // 算噴嘴接觸次數時，染程「染色」段沒填就用 60 分
+// 克重分級門檻（g/m²），跟布重分級按鈕一致：<150 輕薄、150–300 中厚、>300 厚重
+const WEIGHT_GRADE_GSM = { light:150, heavy:300 };
 const NO_NOZZLE_INFO = {
   winch:   { zh:"無噴嘴，純靠絞盤機械拉動，沒有壓力可設定。", en:"No nozzle — driven purely by mechanical reel traction. No pressure to set." },
   airflow: { zh:"以氣流（氣泵）驅動，壓力單位與液流噴嘴不同，通常由設備自動控制，不需人工設定 bar 值。", en:"Air-pump driven; pressure isn't measured in the same bar unit as liquid nozzles and is usually auto-controlled by the machine — no manual bar setting needed." }
 };
 const MACHINE_LABEL = {
-  winch:   { zh:"繩染／絞盤（舊式）", en:"Rope/Winch (conventional)" },
-  overflow:{ zh:"溢流機", en:"Overflow machine" },
-  softflow:{ zh:"軟流機", en:"Soft-flow machine" },
-  jet:     { zh:"噴射機（Jet）", en:"Jet machine" },
-  airflow: { zh:"氣流機（Airflow）", en:"Airflow machine" }
+  winch:   { zh:"絞盤機（Winch）", en:"Winch" },
+  overflow:{ zh:"溢流機（Overflow）", en:"Overflow" },
+  softflow:{ zh:"Soft-flow", en:"Soft-flow" },
+  jet:     { zh:"Jet", en:"Jet" },
+  airflow: { zh:"Airflow", en:"Airflow" }
 };
 const WEIGHT_GRADE_LABEL = {
   light:{ zh:"輕薄 (<150 g/m²)", en:"Light (<150 g/m²)" },
@@ -154,9 +169,12 @@ const TRANSLATIONS = {
     sgConcLabel:"缸內鹽劑濃度", actualWaterLabel:"缸內實際水量", calibSpaceLabel:"剩餘補水空間", calibSaltLabel:"校正鹽劑濃度", startLevelLabel:"目前液位比例", calibTag:"校正：",
     optionDrainLabel:"方案①排水＋補鹽", optionAddOnlyLabel:"方案②只補鹽",
     showSgTable:"顯示比重對照表", hideSgTable:"隱藏比重對照表", sgCol:"比重", concCol:"濃度g/l",
-    speedTitle:"布速參考區間", speedSub:"參考值，依現場實際機台校正後可自行調整", speedWipNote:"此頁功能尚未定案、建構中，數字僅供參考，請勿直接用於現場設定。",
-    machineTypeLabel:"染色機類型", machineWinch:"繩染／絞盤（舊式，無噴嘴）", machineOverflow:"溢流機",
-    machineSoftflow:"軟流機（低張力）", machineJet:"噴射機（Jet）", machineAirflow:"氣流機（Airflow）",
+    speedTitle:"① 機型參考區間", speedSub:"依機型、布重、浴比給一般範圍", speedWipNote:"參考值：本頁數字整理自公開資料與一般操作經驗，不是公司標準，請依現場機台調整。",
+    cycleTitle:"② 布圈循環時間", cycleSub:"布圈跑一圈的時間是判斷布速的主要依據。依實際裝布量算出建議布速。",
+    cycleBatchLabel:"投染量", cycleTubesLabel:"管數", cycleGsmLabel:"克重", cycleWidthLabel:"幅寬", cycleTargetMinLabel:"目標循環（短）", cycleTargetMaxLabel:"目標循環（長）",
+    ropeLengthLabel:"每管布圈長度", cycleSpeedLabel:"建議布速（依循環時間）", measureTitle:"③ 實測比對", actualSpeedOutLabel:"實測布速", actualCycleLabel:"實測循環時間", reelDiameterPh:"例如 400",
+    machineTypeLabel:"染色機類型", machineWinch:"絞盤機（Winch，無噴嘴）", machineOverflow:"溢流機（Overflow）",
+    machineSoftflow:"Soft-flow（低張力溢流）", machineJet:"Jet（高壓噴嘴）", machineAirflow:"Airflow（氣流機）",
     weightGradeLabel:"布重分級", lightBtn:"輕薄", midBtn:"中厚", heavyBtn:"厚重",
     ratioGradeLabel:"浴比等級（依配方卡浴比自動判定，可覆寫）", ratioLowBtn:"低浴比 <1:6", ratioMidBtn:"標準 1:6–1:10", ratioHighBtn:"高浴比 >1:10",
     speedRangeLabel:"建議布速區間", pressureRangeLabel:"建議噴嘴壓力", pressureNoValueLabel:"噴嘴壓力",
@@ -231,9 +249,12 @@ const TRANSLATIONS = {
     sgConcLabel:"Concentration in tank", actualWaterLabel:"Actual tank water", calibSpaceLabel:"Remaining fill space", calibSaltLabel:"Correct salt conc.", startLevelLabel:"Current fill level", calibTag:"Calibration: ",
     optionDrainLabel:"Option ① Drain + add salt", optionAddOnlyLabel:"Option ② Add salt only",
     showSgTable:"Show specific-gravity table", hideSgTable:"Hide specific-gravity table", sgCol:"SG", concCol:"Conc. g/l",
-    speedTitle:"Fabric Speed Reference", speedSub:"Reference values — calibrate to your actual machine on-site", speedWipNote:"This page is still under construction — numbers are for reference only, do not use directly for machine settings.",
-    machineTypeLabel:"Machine type", machineWinch:"Rope/Winch (conventional, no nozzle)", machineOverflow:"Overflow machine",
-    machineSoftflow:"Soft-flow machine (low tension)", machineJet:"Jet machine", machineAirflow:"Airflow machine",
+    speedTitle:"① Machine reference range", speedSub:"General range by machine type, fabric weight and liquor ratio", speedWipNote:"Reference values: compiled from public sources and general practice, not a company standard — adjust to your machine on-site.",
+    cycleTitle:"② Rope cycle time", cycleSub:"The time the rope takes for one full loop is the main way to judge fabric speed. The suggested speed is worked out from the actual load.",
+    cycleBatchLabel:"Batch weight", cycleTubesLabel:"Tubes", cycleGsmLabel:"Fabric weight", cycleWidthLabel:"Width", cycleTargetMinLabel:"Target cycle (short)", cycleTargetMaxLabel:"Target cycle (long)",
+    ropeLengthLabel:"Rope length per tube", cycleSpeedLabel:"Suggested speed (from cycle time)", measureTitle:"③ Measured check", actualSpeedOutLabel:"Measured speed", actualCycleLabel:"Measured cycle time", reelDiameterPh:"e.g. 400",
+    machineTypeLabel:"Machine type", machineWinch:"Winch (no nozzle)", machineOverflow:"Overflow",
+    machineSoftflow:"Soft-flow (low-tension overflow)", machineJet:"Jet (high-pressure nozzle)", machineAirflow:"Airflow",
     weightGradeLabel:"Fabric weight class", lightBtn:"Light", midBtn:"Medium", heavyBtn:"Heavy",
     ratioGradeLabel:"Liquor ratio class (auto from recipe, editable)", ratioLowBtn:"Low <1:6", ratioMidBtn:"Standard 1:6–1:10", ratioHighBtn:"High >1:10",
     speedRangeLabel:"Suggested speed range", pressureRangeLabel:"Suggested nozzle pressure", pressureNoValueLabel:"Nozzle pressure",

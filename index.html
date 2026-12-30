@@ -393,11 +393,17 @@
     margin-left:2px;
   }
   .result-box .v.small-text{
+    font-family:inherit;
     font-size:.88rem;
     font-weight:500;
     line-height:1.4;
   }
   .result-box.wide{grid-column:1 / -1;}
+  /* 布速頁的範圍值（例如 150–285 m/min、0.15–0.25 bar）在手機半寬格放不下會折行，窄螢幕改成一格一列 */
+  @media (max-width:480px){
+    #panel-speed .result-grid{grid-template-columns:1fr;}
+    #panel-speed .result-box .v:not(.small-text){white-space:nowrap;}
+  }
 
   /* 這兩個地方文字偏長，手機窄螢幕容易被逼著換行，看起來很擠；
      盡量維持單行，真的塞不下才用省略號，不要讓瀏覽器自己決定怎麼折行 */
@@ -1297,7 +1303,7 @@
     </button>
     <button class="tab-btn" data-tab="speed">
       <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/><circle cx="12" cy="15" r="1" fill="currentColor" stroke="none"/></svg></span>
-      <span data-i18n="tabSpeed">布速</span> <span class="wip-dot" title="建構中">●</span>
+      <span data-i18n="tabSpeed">布速</span>
     </button>
   </div>
 </nav>
@@ -1585,21 +1591,22 @@
   <!-- ============ TAB 3: 布速 ============ -->
   <section class="panel" id="panel-speed">
     <div class="wip-banner">
-      <span class="wip-icon">⚠️</span>
-      <span data-i18n="speedWipNote">此頁功能尚未定案、建構中，數字僅供參考，請勿直接用於現場設定。</span>
+      <span data-i18n="speedWipNote">參考值：本頁數字整理自公開資料與一般操作經驗，不是公司標準，請依現場機台調整。</span>
     </div>
+
+    <!-- ① 機型參考區間 -->
     <div class="card">
-      <h2 data-i18n="speedTitle">布速參考區間</h2>
-      <p class="sub" data-i18n="speedSub">參考值，依現場實際機台校正後可自行調整</p>
+      <h2 data-i18n="speedTitle">① 機型參考區間</h2>
+      <p class="sub" data-i18n="speedSub">依機型、布重、浴比給一般範圍</p>
 
       <div class="field">
         <label data-i18n="machineTypeLabel">染色機類型</label>
         <select id="machineTypeSel">
-          <option value="winch" data-i18n="machineWinch">繩染／絞盤（舊式，無噴嘴）</option>
-          <option value="overflow" data-i18n="machineOverflow">溢流機</option>
-          <option value="softflow" data-i18n="machineSoftflow">軟流機（低張力）</option>
-          <option value="jet" selected data-i18n="machineJet">噴射機（Jet）</option>
-          <option value="airflow" data-i18n="machineAirflow">氣流機（Airflow）</option>
+          <option value="winch" data-i18n="machineWinch">絞盤機（Winch，無噴嘴）</option>
+          <option value="overflow" data-i18n="machineOverflow">溢流機（Overflow）</option>
+          <option value="softflow" data-i18n="machineSoftflow">Soft-flow（低張力溢流）</option>
+          <option value="jet" selected data-i18n="machineJet">Jet（高壓噴嘴）</option>
+          <option value="airflow" data-i18n="machineAirflow">Airflow（氣流機）</option>
         </select>
         <div class="note" id="machineInfoNote" style="margin-top:8px;"></div>
       </div>
@@ -1623,11 +1630,11 @@
       </div>
 
       <div class="result-grid">
-        <div class="result-box wide">
+        <div class="result-box">
           <div class="k" data-i18n="speedRangeLabel">建議布速區間</div>
           <div class="v" id="speedRangeOut">–<small>m/min</small></div>
         </div>
-        <div id="pressureBox" class="result-box wide">
+        <div id="pressureBox" class="result-box">
           <div class="k" data-i18n="pressureRangeLabel">建議噴嘴壓力</div>
           <div class="v" id="pressureRangeOut">–<small>bar</small></div>
         </div>
@@ -1638,7 +1645,7 @@
       <div class="field">
         <label data-i18n="reelDiameterLabel">絞盤／主滾筒直徑（選填，用於換算實際轉速）</label>
         <div class="unit-input">
-          <input type="number" id="reelDiameter" min="0" step="1" placeholder="例如 400">
+          <input type="number" id="reelDiameter" min="0" step="1" data-i18n-placeholder="reelDiameterPh" placeholder="例如 400">
           <span>mm</span>
         </div>
       </div>
@@ -1648,9 +1655,57 @@
           <div class="v" id="rpmRangeOut">–<small>rpm</small></div>
         </div>
       </div>
+    </div>
 
-      <div class="divider"></div>
+    <!-- ② 布圈循環時間 -->
+    <div class="card">
+      <h2 data-i18n="cycleTitle">② 布圈循環時間</h2>
+      <p class="sub" data-i18n="cycleSub">布圈跑一圈的時間是判斷布速的主要依據。依實際裝布量算出建議布速。</p>
+      <div class="row2">
+        <div class="field">
+          <label data-i18n="cycleBatchLabel">投染量</label>
+          <div class="unit-input"><input type="number" id="cycleBatch" min="0" step="0.1"><span>kg</span></div>
+        </div>
+        <div class="field">
+          <label data-i18n="cycleTubesLabel">管數</label>
+          <input type="number" id="cycleTubes" min="1" step="1" value="1" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label data-i18n="cycleGsmLabel">克重</label>
+          <div class="unit-input"><input type="number" id="cycleGsm" min="0" step="1"><span>g/m²</span></div>
+        </div>
+        <div class="field">
+          <label data-i18n="cycleWidthLabel">幅寬</label>
+          <div class="unit-input"><input type="number" id="cycleWidth" min="0" step="0.01"><span>m</span></div>
+        </div>
+        <div class="field">
+          <label data-i18n="cycleTargetMinLabel">目標循環（短）</label>
+          <div class="unit-input"><input type="number" id="cycleTargetMin" min="0" step="0.1" value="2"><span data-i18n="unitMin">分</span></div>
+        </div>
+        <div class="field">
+          <label data-i18n="cycleTargetMaxLabel">目標循環（長）</label>
+          <div class="unit-input"><input type="number" id="cycleTargetMax" min="0" step="0.1" value="3"><span data-i18n="unitMin">分</span></div>
+        </div>
+      </div>
+      <p class="sub" id="cycleBatchHint" style="margin:-4px 0 10px;"></p>
+      <div class="result-grid">
+        <div class="result-box">
+          <div class="k" data-i18n="ropeLengthLabel">每管布圈長度</div>
+          <div class="v" id="ropeLengthOut">–<small>m</small></div>
+          <div class="k" id="ropeLengthDetail" style="margin-top:4px;font-weight:500;"></div>
+        </div>
+        <div class="result-box">
+          <div class="k" data-i18n="cycleSpeedLabel">建議布速（依循環時間）</div>
+          <div class="v" id="cycleSpeedOut">–<small>m/min</small></div>
+          <div class="k" id="cycleSpeedDetail" style="margin-top:4px;font-weight:500;"></div>
+        </div>
+      </div>
+      <div class="note" id="cycleNote"></div>
+    </div>
 
+    <!-- ③ 實測比對 -->
+    <div class="card">
+      <h2 data-i18n="measureTitle">③ 實測比對</h2>
       <div class="field">
         <label data-i18n="measureModeLabel">量測方式</label>
         <div class="seg" id="measureModeSeg">
@@ -1684,8 +1739,20 @@
             </div>
           </div>
         </div>
+        <p class="sub" id="loopLengthHint" style="margin:-4px 0 10px;"></p>
       </div>
 
+      <div class="result-grid">
+        <div class="result-box">
+          <div class="k" data-i18n="actualSpeedOutLabel">實測布速</div>
+          <div class="v" id="actualSpeedOut">–<small>m/min</small></div>
+        </div>
+        <div class="result-box">
+          <div class="k" data-i18n="actualCycleLabel">實測循環時間</div>
+          <div class="v" id="actualCycleOut">–</div>
+          <div class="k" id="contactOut" style="margin-top:4px;font-weight:500;"></div>
+        </div>
+      </div>
       <div class="note" id="speedNote"></div>
     </div>
   </section>
